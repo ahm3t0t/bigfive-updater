@@ -10,17 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Machines without gpg:** 6.5.1 ends with code 2 when it sees a new version and cannot update itself. Install the `gnupg` package and run `guncel` again.
 
 ### Security
-- **Self-update:** The program now carries the fingerprint of the release key. A new version is not installed when its signature is missing, invalid, made with another key, or cannot be checked. Earlier versions only warned about a missing signature and installed anyway.
+- **Self-update:** The program now carries the fingerprint of the release key. A new version is not installed when its signature is missing, invalid, made with another key, or cannot be checked. Earlier versions only warned about a missing signature and installed anyway; they also accepted a release signed with another key.
+- **Self-update:** A version that could not be verified and was not installed is reported in a large warning at the very end of every run and in the log (on stderr in quiet and JSON mode).
 - **Self-update:** An older release is not installed, even with a good signature.
 - **install.sh:** The same check, and every downloaded file (program, language files, bash completion, man page) is compared with the signed SHA256SUMS. Without gpg the installation stops.
 - **install.sh:** The logrotate configuration is no longer downloaded; it is part of the installer.
+- **install.sh:** When it runs from a pipe (`curl ... | sudo bash`), it uses no files from the current folder.
 
 ### Fixed
 - The program no longer ends with code 2 when gpg is not installed
 - Addresses: CalmKernelTR -> ahm3t0t
 
 ### Added
-- **Tests:** 15 new BATS tests (`tests/verify.bats`): good, missing, broken and foreign signatures; older release; machine without gpg
+- **Tests:** 19 new BATS tests (`tests/verify.bats`): good, missing, broken and foreign signatures; older release; machine without gpg
 
 ---
 

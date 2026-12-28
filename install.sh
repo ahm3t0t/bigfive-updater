@@ -28,11 +28,18 @@ GPG_SHA256SUMS_SIG_URL="https://github.com/ahm3t0t/bigfive-updater/releases/late
 
 # --- SMART LOCAL FILE DETECTION ---
 # 1. Scriptin kendi bulunduğu dizini bul (Pipe ile gelmiyorsa)
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" &> /dev/null && pwd)" || true
+# v1.4.4: Script bir dosyadan çalışmıyorsa (curl ... | sudo bash) hiçbir yerel dosya alınmaz.
+# Yoksa çalışılan klasöre konmuş yabancı bir "guncel" ya da dil dosyası denetlenmeden kurulurdu.
+if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+  SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)" || true
+  LOCAL_CWD_FILE="./guncel"
+else
+  SCRIPT_DIR="/dev/null"
+  LOCAL_CWD_FILE="/dev/null/guncel"
+fi
 
 # 2. Adaylar:
 LOCAL_REPO_FILE="$SCRIPT_DIR/guncel"
-LOCAL_CWD_FILE="./guncel"
 LOCAL_LOGROTATE_FILE="$SCRIPT_DIR/logrotate.d/bigfive-updater"
 
 # 3. Kaynak Belirleme

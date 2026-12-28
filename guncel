@@ -214,8 +214,24 @@ load_language() {
 load_language ""
 
 # --- TRAP & LOGGING ---
+# v6.5.2: Denetlenemediği için kurulmayan sürüm. Her çıkışta, en sonda, sessiz ve JSON kipinde de stderr'e yazılır:
+# tek bir dosyayı engelleyen biri, makineyi yıllarca fark edilmeden eski sürümde tutamasın.
+UPDATE_NOT_VERIFIED=""
+report_unverified_update() {
+  [[ -n "$UPDATE_NOT_VERIFIED" ]] || return 0
+  {
+    printf '\n%s!!! ==================================================================%s\n' "${RED}${BOLD}" "${NC}"
+    printf '%s!!! guncel v%s: %s%s\n' "${RED}${BOLD}" "$VERSION" "$UPDATE_NOT_VERIFIED" "${NC}"
+    printf '%s!!! ==================================================================%s\n' "${RED}${BOLD}" "${NC}"
+  } >&2
+  if [ -f "$LOG_FILE" ]; then
+    echo "[$(date '+%F %T')] ERROR: SELF-UPDATE NOT VERIFIED, NOT INSTALLED (installed: v$VERSION): $UPDATE_NOT_VERIFIED" >> "$LOG_FILE"
+  fi
+}
+
 finish_logging() {
   local ec=$?
+  report_unverified_update || true
   if [ -f "$LOG_FILE" ]; then
     echo "[$(date '+%F %T')] INFO: Finished with exit_code=$ec" >> "$LOG_FILE"
   fi
@@ -851,22 +867,26 @@ verify_release() {
   manual="${MSG_HINT_UPDATE_RELEASES:-$(say "Sürümler: https://github.com/ahm3t0t/bigfive-updater/releases" "Releases: https://github.com/ahm3t0t/bigfive-updater/releases")}"
 
   if ! command -v gpg &> /dev/null; then
-    print_warning_with_hint "${MSG_WARN_UPDATE_NO_GPG:-$(say "gpg kurulu değil, yeni sürümün imzası denetlenemiyor." "gpg is not installed, the signature of the new version cannot be checked.")} $not_installed" \
+    UPDATE_NOT_VERIFIED="${MSG_WARN_UPDATE_NO_GPG:-$(say "gpg kurulu değil, yeni sürümün imzası denetlenemiyor." "gpg is not installed, the signature of the new version cannot be checked.")} $not_installed"
+    print_warning_with_hint "$UPDATE_NOT_VERIFIED" \
       "${MSG_HINT_UPDATE_NO_GPG:-$(say "gpg kurun: apt install gnupg | dnf install gnupg2 | zypper install gpg2 | pacman -S gnupg | apk add gnupg" "Install gpg: apt install gnupg | dnf install gnupg2 | zypper install gpg2 | pacman -S gnupg | apk add gnupg")}"
     return 2
   fi
 
   if ! download_file "$GITHUB_SHA256_URL" "$sums" 2> /dev/null || ! download_file "$GITHUB_SHA256_SIG_URL" "$sig" 2> /dev/null; then
-    print_warning_with_hint "${MSG_WARN_UPDATE_NO_SIG:-$(say "Yeni sürümün imza dosyaları indirilemedi." "The signature files of the new version could not be downloaded.")} $not_installed" "$manual"
+    UPDATE_NOT_VERIFIED="${MSG_WARN_UPDATE_NO_SIG:-$(say "Yeni sürümün imza dosyaları indirilemedi." "The signature files of the new version could not be downloaded.")} $not_installed"
+    print_warning_with_hint "$UPDATE_NOT_VERIFIED" "$manual"
     return 2
   fi
 
   verify_gpg_signature "$sums" "$sig" || rc=$?
   if [[ $rc -eq 2 ]]; then
-    print_warning_with_hint "${MSG_WARN_UPDATE_NO_KEY:-$(say "Yayın anahtarı indirilemedi, yeni sürümün imzası denetlenemiyor." "The release key could not be downloaded, the signature of the new version cannot be checked.")} $not_installed" "$manual"
+    UPDATE_NOT_VERIFIED="${MSG_WARN_UPDATE_NO_KEY:-$(say "Yayın anahtarı indirilemedi, yeni sürümün imzası denetlenemiyor." "The release key could not be downloaded, the signature of the new version cannot be checked.")} $not_installed"
+    print_warning_with_hint "$UPDATE_NOT_VERIFIED" "$manual"
     return 2
   elif [[ $rc -ne 0 ]]; then
-    print_error_with_hint "${MSG_ERR_UPDATE_BAD_SIG:-$(say "Yeni sürümün imzası geçersiz ya da başka bir anahtarla atılmış! Kurulmadı." "The signature of the new version is invalid or was made with another key! Not installed.")}" "$manual" "E032"
+    print_error_with_hint "${MSG_ERR_UPDATE_BAD_SIG:-$(say "Yeni sürümün imzası geçersiz ya da başka bir anahtarla atılmış! Kurulmadı, program durdu; sistem güncellemesi de yapılmadı." "The signature of the new version is invalid or was made with another key! Not installed, and the program stopped; the system was not updated either.")}" \
+      "${MSG_HINT_UPDATE_BAD_SIG:-$(say "Yalnız sistemi güncellemek için: sudo SELF_UPDATE_DISABLED=true guncel" "To update only the system: sudo SELF_UPDATE_DISABLED=true guncel")} | $manual" "E032"
     return 1
   fi
   print_info "${MSG_INFO_GPG_OK:-GPG imza doğrulaması başarılı.}"

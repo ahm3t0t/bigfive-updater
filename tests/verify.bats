@@ -61,11 +61,17 @@ DRY_RUN=false QUIET_MODE=false VERBOSE_MODE=false JSON_MODE=none ORIGINAL_ARGS=(
 add_json_error() { :; }
 eval "$(grep -E '^(VERSION|GITHUB_[A-Z0-9_]+)=' "$P")"
 RELEASE_KEY_FPR="$(cat "$KEYS/ours.fpr")"
-eval "$(for f in safe_mktemp print_error print_error_with_hint print_warning print_warning_with_hint print_info print_success print_header say version_is_older gpg_status_ok verify_gpg_signature verify_release check_self_update; do
+UPDATE_NOT_VERIFIED=""
+[ "${QUIET:-}" = 1 ] && QUIET_MODE=true
+[ "${JSON:-}" = 1 ] && JSON_MODE=full
+add_json_warning() { :; }
+echo start >> "$LOG_FILE"
+eval "$(for f in safe_mktemp print_error print_error_with_hint print_warning print_warning_with_hint print_info print_success print_header say report_unverified_update finish_logging version_is_older gpg_status_ok verify_gpg_signature verify_release check_self_update; do
   sed -n "/^$f() {/,/^}/p" "$P"
 done | sed "s#\"\$0\"#\"$P\"#g; s#\${0}#$P#g")"
 download_file() { [ -f "$SRV/${1##*/}" ] && cp "$SRV/${1##*/}" "$2"; }
 exec() { echo "INSTALLED"; exit 77; }
+declare -F finish_logging > /dev/null && trap finish_logging EXIT
 check_self_update
 echo "CONTINUES"
 R
@@ -206,4 +212,40 @@ temp_count() {
 @test "addresses: program, installer and language files use the owner's repository" {
   run grep -n 'CalmKernelTR' "$ROOT/guncel" "$ROOT/install.sh" "$ROOT/lang/tr.sh" "$ROOT/lang/en.sh"
   [ "$status" -eq 1 ]
+}
+
+@test "self-update: a version that was not installed is the last thing on the screen and stands in the log" {
+  publish 9.9.9 none
+  update 6.5.2
+  [[ "$(tail -n 2 <<< "$output")" == *"KURULMADI"* ]]
+  grep -q 'SELF-UPDATE NOT VERIFIED' "$W/log"
+}
+
+@test "self-update: quiet and JSON mode report it too" {
+  publish 9.9.9 none
+  QUIET=1 update 6.5.2
+  [[ "$output" == *"KURULMADI"* ]]
+  JSON=1 update 6.5.2
+  [[ "$output" == *"KURULMADI"* ]]
+}
+
+@test "self-update: a good update reports nothing at the end" {
+  publish 9.9.9 ours
+  update 6.5.2
+  [[ "$output" != *"!!!"* ]]
+}
+
+@test "install.sh: from a pipe it takes no file from the current folder" {
+  mkdir -p "$W/trap/lang"
+  echo '#!/bin/bash' > "$W/trap/guncel"
+  echo 'echo foreign' > "$W/trap/lang/tr.sh"
+  sed -n '1,/^# 2. TEMP DOSYALAR/p' "$ROOT/install.sh" > "$W/head.sh"
+  echo 'echo "SOURCE=[$SOURCE_FILE]"; if [ -f "$SCRIPT_DIR/lang/tr.sh" ]; then echo FOREIGN; fi; exit 0' >> "$W/head.sh"
+  run bash -c 'cd "$1" && cat "$2" | bash' _ "$W/trap" "$W/head.sh"
+  [ "$output" = "SOURCE=[]" ]
+  run bash -c 'cd "$1" && bash <(cat "$2")' _ "$W/trap" "$W/head.sh"
+  [ "$output" = "SOURCE=[]" ]
+  cp "$W/head.sh" "$W/trap/install.sh"
+  run bash -c 'cd / && bash "$1/install.sh"' _ "$W/trap"
+  [[ "$output" == *"$W/trap/guncel"* ]]
 }
