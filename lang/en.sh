@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # BigFive Updater - English Language File
 # Language: English (en)
-# Version: 6.5.1 Fluent Edition India
+# Version: 6.5.2 Fluent Edition India
 # Encoding: UTF-8
 
 # ============================================
@@ -55,7 +55,13 @@ MSG_SUCCESS_UPDATE_DONE="[+] UPDATE COMPLETED"
 # WARNING - Warning Messages
 # ============================================
 MSG_WARN_REPO_ACCESS="Cannot access repo files. Self-update disabled."
-MSG_WARN_SHA256_MISSING="SHA256SUMS file not found, skipping verification."
+MSG_UPDATE_NOT_INSTALLED="The new version was NOT installed; continuing with the installed one."
+MSG_HINT_UPDATE_RELEASES="Releases: https://github.com/ahm3t0t/bigfive-updater/releases"
+MSG_WARN_UPDATE_NO_GPG="gpg is not installed, the signature of the new version cannot be checked."
+MSG_HINT_UPDATE_NO_GPG="Install gpg: apt install gnupg | dnf install gnupg2 | zypper install gpg2 | pacman -S gnupg | apk add gnupg"
+MSG_WARN_UPDATE_NO_SIG="The signature files of the new version could not be downloaded."
+MSG_WARN_UPDATE_NO_KEY="The release key could not be downloaded, the signature of the new version cannot be checked."
+MSG_ERR_UPDATE_BAD_SIG="The signature of the new version is invalid or was made with another key! Not installed."
 MSG_WARN_BACKUP_FAILED="Backup failed, continuing anyway."
 MSG_WARN_DNF_LOCK_WAIT="Waiting for DNF lock... (%d/%d)"
 MSG_WARN_TIMESHIFT_TIMEOUT="Timeshift snapshot timed out (%ds)"
@@ -65,10 +71,6 @@ MSG_WARN_SNAPPER_FAILED="Snapper snapshot creation failed."
 MSG_WARN_FLATPAK_ERROR="Flatpak encountered an error."
 MSG_WARN_SNAP_ERROR="Snap encountered an error."
 MSG_WARN_FIRMWARE_FAILED="Firmware check failed (exit code: %d)"
-MSG_WARN_GPG_MISSING="GPG not found, skipping signature verification."
-MSG_WARN_GPG_KEY_FAIL="Could not download public key, skipping GPG verification."
-MSG_WARN_GPG_IMPORT_FAIL="Could not import public key, skipping GPG verification."
-MSG_WARN_GPG_SIG_MISSING="SHA256SUMS.asc not found, skipping GPG verification."
 
 # ============================================
 # ERROR - Error Messages
@@ -81,7 +83,6 @@ MSG_ERR_APT_LOCK="Could not release APT locks."
 MSG_ERR_DNF_LOCK="DNF lock timeout!"
 MSG_ERR_ALREADY_RUNNING="Another update process is already running."
 MSG_ERR_NO_INTERNET="Could not establish internet connection."
-MSG_ERR_GPG_FAIL="GPG signature verification failed! Update cancelled."
 
 # ============================================
 # HINTS - Solution Suggestions
@@ -94,7 +95,6 @@ MSG_HINT_APT_LOCK="Another update may be running. Check with 'sudo lsof /var/lib
 MSG_HINT_DNF_LOCK="Find running process with 'pgrep -a dnf' or wait. Close GNOME Software if open."
 MSG_HINT_ALREADY_RUNNING="Check with 'pgrep -a guncel'. If needed, remove lock with 'sudo rm %s'"
 MSG_HINT_NO_INTERNET="Test connection with 'ping -c 1 google.com'. Check DNS or network settings."
-MSG_HINT_GPG_FAIL="File may have been tampered. Manual install: curl -fsSL https://raw.githubusercontent.com/CalmKernelTR/bigfive-updater/main/install.sh | sudo bash"
 
 # ============================================
 # HELP - Help Text
@@ -184,7 +184,7 @@ MSG_DOCTOR_PERMS_WARN="Check: %s"
 MSG_DOCTOR_CHECK_GPG="GPG keyring..."
 MSG_DOCTOR_GPG_OK="GPG available, %d keys"
 MSG_DOCTOR_GPG_NOKEYS="GPG available, no keys imported"
-MSG_DOCTOR_GPG_NOTFOUND="GPG not installed (optional)"
+MSG_DOCTOR_GPG_NOTFOUND="GPG not installed (needed for self-update)"
 MSG_DOCTOR_CHECK_LOCK="Lock file..."
 MSG_DOCTOR_LOCK_OK="No lock file (ready to run)"
 MSG_DOCTOR_LOCK_ACTIVE="Another instance running (PID: %s)"

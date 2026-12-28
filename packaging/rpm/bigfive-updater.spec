@@ -1,9 +1,9 @@
 Name:           bigfive-updater
-Version:        6.5.1
+Version:        6.5.2
 Release:        1%{?dist}
 Summary:        Multi-distro Linux system updater with security features
 License:        MIT
-URL:            https://github.com/CalmKernelTR/bigfive-updater
+URL:            https://github.com/ahm3t0t/bigfive-updater
 Source0:        %{name}-%{version}.tar.gz
 
 BuildArch:      noarch

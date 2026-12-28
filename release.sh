@@ -346,7 +346,7 @@ main() {
   printf '%bRelease v%s başarıyla oluşturuldu!%b\n' "${GREEN}" "$new_version" "${NC}"
   printf 'GitHub Actions workflow çalışıyor, birkaç saniye içinde release hazır olacak.\n'
   printf '\n'
-  printf 'Release sayfası: https://github.com/CalmKernelTR/bigfive-updater/releases/tag/v%s\n' "$new_version"
+  printf 'Release sayfası: https://github.com/ahm3t0t/bigfive-updater/releases/tag/v%s\n' "$new_version"
 }
 
 main "$@"

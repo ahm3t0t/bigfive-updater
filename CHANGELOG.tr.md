@@ -5,6 +5,25 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenecektir.
 Format [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) standardına,
 versiyon numaraları ise [Semantic Versioning](https://semver.org/spec/v2.0.0.html) standardına uygundur.
 
+## [6.5.2] - YYYY-AA-GG "Fluent Edition - India"
+### Önemli
+- **gpg kurulu olmayan makineler:** 6.5.1 yeni sürümü görünce 2 koduyla kapanır ve kendini güncelleyemez. `gnupg` paketini kurup `guncel`i yeniden çalıştırın.
+
+### Güvenlik
+- **Self-update:** Yayın anahtarının parmak izi programın içinde. İmza yoksa, geçersizse, başka bir anahtarla atılmışsa ya da denetlenemiyorsa yeni sürüm kurulmaz. Önceki sürümler imza dosyası yoksa yalnız uyarıp kuruyordu.
+- **Self-update:** İmzası doğru ama daha eski bir sürüm kurulmaz.
+- **install.sh:** Aynı denetim; ayrıca indirilen her dosya (program, dil dosyaları, bash completion, man page) imzalı SHA256SUMS ile karşılaştırılır. gpg yoksa kurulum durur.
+- **install.sh:** Logrotate ayarı artık indirilmiyor, installer'ın içinde.
+
+### Düzeltmeler
+- gpg kurulu değilken programın 2 koduyla kapanması
+- Adresler: CalmKernelTR -> ahm3t0t
+
+### Eklenenler
+- **Testler:** 15 yeni BATS testi (`tests/verify.bats`): iyi, eksik, bozuk, başka anahtarlı imza; eski sürüm; gpg'siz makine
+
+---
+
 ## [6.5.1] - 2026-02-07 "Fluent Edition - India"
 ### Düzeltmeler
 - **Güvenlik:** chmod 777 yerine chown+chmod 755, trufflehog SHA pinleme, world-writable hook koruması

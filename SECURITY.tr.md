@@ -93,7 +93,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 ### Otomatik Doğrulama
 
-`install.sh` scripti kurulum sırasında GPG doğrulamasını otomatik yapar. GPG kurulu değilse, uyarı ile atlanır.
+`install.sh` scripti kurulum sırasında GPG doğrulamasını otomatik yapar. v6.5.2'den itibaren gpg kurulu değilse, imza eksikse ya da yayın anahtarından başka bir anahtarla atılmışsa kurulum durur.
 
 ```bash
 # Tam doğrulamalı kurulum

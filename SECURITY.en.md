@@ -93,7 +93,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 ### Automated Verification
 
-The `install.sh` script performs GPG verification automatically during installation. If GPG is not installed, verification is skipped with a warning.
+The `install.sh` script performs GPG verification automatically during installation. From v6.5.2 on, the installation stops when gpg is not installed, when the signature is missing, or when it was made with any key other than the release key.
 
 ```bash
 # Full verified installation

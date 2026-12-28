@@ -110,7 +110,7 @@ INSTALL_SCRIPT="${BATS_TEST_DIRNAME}/../install.sh"
 }
 
 @test "GPG signature verification uses gpg --verify" {
-    grep -q 'gpg --verify' "$INSTALL_SCRIPT"
+    grep -qE 'gpg .*--verify' "$INSTALL_SCRIPT"
 }
 
 @test "SHA256 checksum verification exists" {
