@@ -15,14 +15,14 @@ versiyon numaraları ise [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Self-update:** İmzası doğru ama daha eski bir sürüm kurulmaz.
 - **install.sh:** Aynı denetim; ayrıca indirilen her dosya (program, dil dosyaları, bash completion, man page) imzalı SHA256SUMS ile karşılaştırılır. gpg yoksa kurulum durur.
 - **install.sh:** Logrotate ayarı artık indirilmiyor, installer'ın içinde.
-- **install.sh:** Borudan çalışınca (`curl ... | sudo bash`) bulunduğu klasördeki dosyaları kullanmaz.
+- **install.sh:** Borudan çalışınca (`curl ... | sudo bash`) hiçbir yerel dosyayı, dosyadan çalışınca yalnız kendi yanındakileri kullanır.
 
 ### Düzeltmeler
 - gpg kurulu değilken programın 2 koduyla kapanması
 - Adresler: CalmKernelTR -> ahm3t0t
 
 ### Eklenenler
-- **Testler:** 19 yeni BATS testi (`tests/verify.bats`): iyi, eksik, bozuk, başka anahtarlı imza; eski sürüm; gpg'siz makine
+- **Testler:** 23 yeni BATS testi (`tests/verify.bats`): iyi, eksik, bozuk, başka anahtarlı imza; eski sürüm; gpg'siz makine
 
 ---
 

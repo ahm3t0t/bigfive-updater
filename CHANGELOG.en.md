@@ -15,14 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Self-update:** An older release is not installed, even with a good signature.
 - **install.sh:** The same check, and every downloaded file (program, language files, bash completion, man page) is compared with the signed SHA256SUMS. Without gpg the installation stops.
 - **install.sh:** The logrotate configuration is no longer downloaded; it is part of the installer.
-- **install.sh:** When it runs from a pipe (`curl ... | sudo bash`), it uses no files from the current folder.
+- **install.sh:** When it runs from a pipe (`curl ... | sudo bash`), it uses no local files; when it runs from a file, only those beside it.
 
 ### Fixed
 - The program no longer ends with code 2 when gpg is not installed
 - Addresses: CalmKernelTR -> ahm3t0t
 
 ### Added
-- **Tests:** 19 new BATS tests (`tests/verify.bats`): good, missing, broken and foreign signatures; older release; machine without gpg
+- **Tests:** 23 new BATS tests (`tests/verify.bats`): good, missing, broken and foreign signatures; older release; machine without gpg
 
 ---
 

@@ -885,7 +885,8 @@ verify_release() {
     print_warning_with_hint "$UPDATE_NOT_VERIFIED" "$manual"
     return 2
   elif [[ $rc -ne 0 ]]; then
-    print_error_with_hint "${MSG_ERR_UPDATE_BAD_SIG:-$(say "Yeni sürümün imzası geçersiz ya da başka bir anahtarla atılmış! Kurulmadı, program durdu; sistem güncellemesi de yapılmadı." "The signature of the new version is invalid or was made with another key! Not installed, and the program stopped; the system was not updated either.")}" \
+    UPDATE_NOT_VERIFIED="${MSG_ERR_UPDATE_BAD_SIG:-$(say "Yeni sürümün imzası geçersiz ya da başka bir anahtarla atılmış! Kurulmadı, program durdu; sistem güncellemesi de yapılmadı." "The signature of the new version is invalid or was made with another key! Not installed, and the program stopped; the system was not updated either.")}"
+    print_error_with_hint "$UPDATE_NOT_VERIFIED" \
       "${MSG_HINT_UPDATE_BAD_SIG:-$(say "Yalnız sistemi güncellemek için: sudo SELF_UPDATE_DISABLED=true guncel" "To update only the system: sudo SELF_UPDATE_DISABLED=true guncel")} | $manual" "E032"
     return 1
   fi
@@ -894,8 +895,9 @@ verify_release() {
   # v5.4.4 FIX: Sadece "guncel" dosyasını yakala (guncel.bash, guncel.8 değil)
   expected="$(awk '$2 == "guncel" { print $1; exit }' "$sums")"
   if [[ -z "$expected" || "$expected" != "$remote_hash" ]]; then
-    print_error_with_hint "${MSG_ERR_SHA256_FAIL:-SHA256 doğrulama başarısız! Güncelleme iptal edildi.}" \
-      "${MSG_HINT_SHA256_FAIL:-Dosya bozulmuş olabilir. Daha sonra tekrar deneyin veya manuel kurulum yapın.}" "E030"
+    UPDATE_NOT_VERIFIED="${MSG_ERR_UPDATE_BAD_SUM:-$(say "Yeni sürümün SHA256 özeti tutmuyor! Kurulmadı, program durdu; sistem güncellemesi de yapılmadı." "The SHA256 checksum of the new version does not match! Not installed, and the program stopped; the system was not updated either.")}"
+    print_error_with_hint "$UPDATE_NOT_VERIFIED" \
+      "${MSG_HINT_UPDATE_BAD_SIG:-$(say "Yalnız sistemi güncellemek için: sudo SELF_UPDATE_DISABLED=true guncel" "To update only the system: sudo SELF_UPDATE_DISABLED=true guncel")} | $manual" "E030"
     echo "[$(date '+%F %T')] ERROR: SHA256 mismatch - Expected: ${expected:-none}, Got: $remote_hash" >> "$LOG_FILE"
     return 1
   fi
@@ -904,7 +906,8 @@ verify_release() {
   # İmzası doğru ama eski bir sürüm, düzeltilmiş hataları geri getirir
   remote_version="$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' "$remote_file" | head -n 1)"
   if version_is_older "$remote_version" "$VERSION"; then
-    print_info "$(say "Sunulan sürüm daha eski (${remote_version:-?} < $VERSION), kurulmadı." "The offered version is older (${remote_version:-?} < $VERSION), not installed.")"
+    UPDATE_NOT_VERIFIED="$(say "Sunulan sürüm daha eski (${remote_version:-?} < $VERSION), kurulmadı." "The offered version is older (${remote_version:-?} < $VERSION), not installed.")"
+    print_info "$UPDATE_NOT_VERIFIED"
     return 2
   fi
   return 0
@@ -1127,6 +1130,10 @@ check_connectivity() {
       printf '%sKısmi (Repo erişimi yok).%s\n' "${YELLOW}" "${NC}"
     fi
     print_warning "${MSG_WARN_REPO_ACCESS:-Repo dosyalarına erişilemiyor. Self-update devre dışı.}"
+    # Kişi self-update'i kendi kapattıysa seçtiği şey için uyarılmaz
+    if [[ "${SELF_UPDATE_DISABLED:-false}" != "true" ]]; then
+      UPDATE_NOT_VERIFIED="${MSG_WARN_UPDATE_NOT_CHECKED:-$(say "Yeni sürüm olup olmadığı denetlenemedi. Kurulu sürümle devam edildi." "It could not be checked whether there is a new version. The installed one was used.")}"
+    fi
     export SELF_UPDATE_DISABLED="true"
     return 0
   fi
@@ -1438,6 +1445,9 @@ check_self_update() {
   if [[ "${BIGFIVE_REEXEC:-}" == "1" ]]; then return; fi
   if [[ "$DRY_RUN" == "true" ]]; then return; fi
 
+  # v6.5.2: Aşağıdaki her erken çıkışta bu uyarı kalır; yalnız denetim sonuna varınca silinir
+  UPDATE_NOT_VERIFIED="${MSG_WARN_UPDATE_NOT_CHECKED:-$(say "Yeni sürüm olup olmadığı denetlenemedi. Kurulu sürümle devam edildi." "It could not be checked whether there is a new version. The installed one was used.")}"
+
   local REMOTE_FILE
   REMOTE_FILE="$(safe_mktemp guncel_remote)" || return
   local TEMP_SHA256
@@ -1466,6 +1476,7 @@ check_self_update() {
     verify_release "$REMOTE_FILE" "$REMOTE_HASH" "$TEMP_SHA256" "$TEMP_SHA256_SIG" || verify_rc=$?
     if [[ $verify_rc -eq 1 ]]; then return 1; fi
     if [[ $verify_rc -ne 0 ]]; then return 0; fi
+    UPDATE_NOT_VERIFIED=""
 
     printf '\n%s[!] Yeni sürüm mevcut!%s\n' "${YELLOW}" "${NC}"
 
@@ -1507,6 +1518,8 @@ check_self_update() {
         exit 1
       fi
     fi
+  else
+    UPDATE_NOT_VERIFIED=""
   fi
   rm -f "$REMOTE_FILE" "$TEMP_SHA256"
 }

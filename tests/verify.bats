@@ -245,7 +245,63 @@ temp_count() {
   [ "$output" = "SOURCE=[]" ]
   run bash -c 'cd "$1" && bash <(cat "$2")' _ "$W/trap" "$W/head.sh"
   [ "$output" = "SOURCE=[]" ]
+  run bash -c 'cd "$1" && bash "$2"' _ "$W/trap" "$W/head.sh"
+  [ "$output" = "SOURCE=[]" ]
   cp "$W/head.sh" "$W/trap/install.sh"
   run bash -c 'cd / && bash "$1/install.sh"' _ "$W/trap"
   [[ "$output" == *"$W/trap/guncel"* ]]
+}
+
+@test "self-update: a blocked program file is reported at the end, too" {
+  publish 9.9.9 ours
+  rm "$SRV/guncel"
+  update 6.5.2
+  unchanged
+  [ "$status" -eq 0 ]
+  [[ "$(tail -n 2 <<< "$output")" == *"denetlenemedi"* ]]
+  echo "<html>login</html>" > "$SRV/guncel"
+  update 6.5.2
+  [[ "$(tail -n 2 <<< "$output")" == *"denetlenemedi"* ]]
+}
+
+@test "self-update: nothing is reported when the installed version is the current one" {
+  publish 6.5.2 ours
+  update 6.5.2
+  cp "$W/before" "$SRV/guncel"
+  update 6.5.2
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"!!!"* ]]
+}
+
+@test "self-update: when the program stops, the last line says that nothing was updated" {
+  publish 9.9.9 other
+  cp "$KEYS/other.asc" "$SRV/pubkey.asc"
+  update 6.5.2
+  [ "$status" -eq 1 ]
+  [[ "$(tail -n 2 <<< "$output")" == *"program durdu; sistem güncellemesi de yapılmadı"* ]]
+  publish 9.9.9 ours
+  echo "# changed" >> "$SRV/guncel"
+  update 6.5.2
+  [ "$status" -eq 1 ]
+  [[ "$(tail -n 2 <<< "$output")" == *"program durdu; sistem güncellemesi de yapılmadı"* ]]
+  [[ "$output" == *"SELF_UPDATE_DISABLED=true"* ]]
+}
+
+@test "check_connectivity: no complaint when the person has switched the self-update off" {
+  sed -n '/^check_connectivity() {/,/^}/p; /^say() {/,/^}/p' "$ROOT/guncel" > "$W/fn.sh"
+  cat > "$W/c.sh" << 'R'
+set -Eeuo pipefail
+QUIET_MODE=true YELLOW="" GREEN="" RED="" BLUE="" NC="" UPDATE_NOT_VERIFIED="" VERSION=6.5.2 GITHUB_RAW_URL=https://github.com/x
+print_warning() { :; }
+source "$1"
+ping() { return 0; }
+curl() { case "$*" in *githubusercontent* | *github.com*) return 1 ;; esac; return 0; }
+wget() { return 1; }
+check_connectivity || true
+echo "[$UPDATE_NOT_VERIFIED]"
+R
+  run env SELF_UPDATE_DISABLED=true bash "$W/c.sh" "$W/fn.sh"
+  [ "${lines[-1]}" = "[]" ]
+  run env -u SELF_UPDATE_DISABLED bash "$W/c.sh" "$W/fn.sh"
+  [[ "${lines[-1]}" == *"denetlenemedi"* ]]
 }

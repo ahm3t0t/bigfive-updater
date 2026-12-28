@@ -32,10 +32,8 @@ GPG_SHA256SUMS_SIG_URL="https://github.com/ahm3t0t/bigfive-updater/releases/late
 # Yoksa çalışılan klasöre konmuş yabancı bir "guncel" ya da dil dosyası denetlenmeden kurulurdu.
 if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
   SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)" || true
-  LOCAL_CWD_FILE="./guncel"
 else
   SCRIPT_DIR="/dev/null"
-  LOCAL_CWD_FILE="/dev/null/guncel"
 fi
 
 # 2. Adaylar:
@@ -48,9 +46,6 @@ SOURCE_TYPE=""
 if [[ -f "$LOCAL_REPO_FILE" && -s "$LOCAL_REPO_FILE" ]]; then
   SOURCE_FILE="$LOCAL_REPO_FILE"
   SOURCE_TYPE="Local (Repo/Script Dir)"
-elif [[ -f "$LOCAL_CWD_FILE" && -s "$LOCAL_CWD_FILE" ]]; then
-  SOURCE_FILE="$LOCAL_CWD_FILE"
-  SOURCE_TYPE="Local (Current Dir)"
 fi
 
 # 2. TEMP DOSYALAR - v1.4.3: cleanup function for maintainability
