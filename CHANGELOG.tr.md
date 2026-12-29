@@ -7,13 +7,13 @@ versiyon numaraları ise [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [6.5.2] - 2026-12-29 "Fluent Edition - India"
 ### Önemli
-- **gpg kurulu olmayan makineler:** 6.5.1 yeni sürümü görünce 2 koduyla kapanır ve kendini güncelleyemez. `gnupg` paketini kurup `guncel`i yeniden çalıştırın.
+- **gpg kurulu olmayan makineler:** 6.5.1 ve önceki sürümler yeni sürümü görünce 2 koduyla kapanır ve kendini güncelleyemez. `gnupg` paketini kurup `guncel`i yeniden çalıştırın.
 
 ### Güvenlik
 - **Self-update:** Yayın anahtarının parmak izi programın içinde. İmza yoksa, geçersizse, başka bir anahtarla atılmışsa ya da denetlenemiyorsa yeni sürüm kurulmaz. Önceki sürümler imza dosyası yoksa yalnız uyarıp kuruyordu; başka bir anahtarla imzalanmış sürümü de kabul ediyordu.
 - **Self-update:** Denetlenemediği için kurulmayan sürüm, her koşunun en sonunda ve günlükte büyük bir uyarıyla yazılır (sessiz ve JSON kipinde stderr'e).
 - **Self-update:** İmzası doğru ama daha eski bir sürüm kurulmaz.
-- **install.sh:** Aynı denetim; ayrıca indirilen her dosya (program, dil dosyaları, bash completion, man page) imzalı SHA256SUMS ile karşılaştırılır. gpg yoksa kurulum durur.
+- **install.sh:** Aynı denetim; ayrıca indirilen her dosya (program, dil dosyaları, bash completion, man page) imzalı SHA256SUMS ile karşılaştırılır. İndirilen dosyalar için gpg yoksa kurulum durur.
 - **install.sh:** Logrotate ayarı artık indirilmiyor, installer'ın içinde.
 - **install.sh:** Borudan çalışınca (`curl ... | sudo bash`) hiçbir yerel dosyayı, dosyadan çalışınca yalnız kendi yanındakileri kullanır. Yerel dosyalar imza denetimi olmadan kurulur.
 
