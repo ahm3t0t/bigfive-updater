@@ -1,5 +1,5 @@
-# Contributor: Ahmet T <bigfive@calmkernel.tr>
-# Maintainer: Ahmet T <bigfive@calmkernel.tr>
+# Contributor: CalmKernel <bigfive@calmkernel.tr>
+# Maintainer: CalmKernel <bigfive@calmkernel.tr>
 pkgname=bigfive-updater
 pkgver=6.5.2
 pkgrel=0

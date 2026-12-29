@@ -68,7 +68,8 @@ curl -fsSL https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/S
 #### Adım 3: İmzayı Doğrula
 ```bash
 gpg --verify SHA256SUMS.asc SHA256SUMS
-# Arayın: "Good signature from Ahmet T. (bigfive-updater signing key)"
+# "Good signature" yazısını ve şu ana anahtar parmak izini arayın:
+# A9B7 CABC 5BC1 9608 7895 8003 E5B7 57C6 9EFF 27BF
 ```
 
 #### Adım 4: Dosya Hash'ini Doğrula

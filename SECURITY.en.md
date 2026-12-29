@@ -68,7 +68,8 @@ curl -fsSL https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/S
 #### Step 3: Verify Signature
 ```bash
 gpg --verify SHA256SUMS.asc SHA256SUMS
-# Look for: "Good signature from Ahmet T. (bigfive-updater signing key)"
+# Look for "Good signature" and for this primary key fingerprint:
+# A9B7 CABC 5BC1 9608 7895 8003 E5B7 57C6 9EFF 27BF
 ```
 
 #### Step 4: Verify File Hash
