@@ -44,7 +44,7 @@ BigFive Updater, Linux dağıtımınızı otomatik algılar, doğru paket yönet
 ### Evrensel (Tüm Dağıtımlar)
 
 ```bash
-curl -fsSL https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/install.sh | sudo bash
+curl -fsSL https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/install.sh | sudo bash
 ```
 
 Kurulum scripti dağıtımınızı algılayıp her şeyi doğru yere yerleştirir. Kurulanlar:
@@ -87,7 +87,7 @@ dnf install bigfive-updater
 ### Manuel Kurulum
 
 ```bash
-git clone https://github.com/CalmKernelTR/bigfive-updater.git
+git clone https://github.com/ahm3t0t/bigfive-updater.git
 cd bigfive-updater
 sudo bash install.sh
 ```

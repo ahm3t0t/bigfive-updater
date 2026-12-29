@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# BigFive Updater Installer Night-V1.4.3
-# Sync: Night-V1.4.3 | code cleanup, trap function
+# BigFive Updater Installer Night-V1.4.4
+# Sync: Night-V1.4.4 | every downloaded file is checked against the signed checksums
 
 # 1. HATA YÖNETİMİ
 set -Eeuo pipefail
@@ -15,22 +15,29 @@ NC=$'\033[0m'
 
 INSTALL_PATH="/usr/local/bin/guncel"
 # v1.2.1: Releases URL kullan (CDN cache sorunu önlenir)
-REPO_URL="https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/guncel"
-LOGROTATE_REPO_URL="https://raw.githubusercontent.com/CalmKernelTR/bigfive-updater/main/logrotate.d/bigfive-updater"
+REPO_URL="https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/guncel"
 LOGROTATE_DEST="/etc/logrotate.d/bigfive-updater"
 
+# v1.4.4: Yayın anahtarının parmak izi. İndirilen anahtar başka biriyse kurulum durur.
+RELEASE_KEY_FPR="A9B7CABC5BC1960878958003E5B757C69EFF27BF"
+
 # GPG Doğrulama URL'leri (v1.1.0)
-GPG_PUBKEY_URL="https://raw.githubusercontent.com/CalmKernelTR/bigfive-updater/main/pubkey.asc"
-GPG_SHA256SUMS_URL="https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/SHA256SUMS"
-GPG_SHA256SUMS_SIG_URL="https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/SHA256SUMS.asc"
+GPG_PUBKEY_URL="https://raw.githubusercontent.com/ahm3t0t/bigfive-updater/main/pubkey.asc"
+GPG_SHA256SUMS_URL="https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/SHA256SUMS"
+GPG_SHA256SUMS_SIG_URL="https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/SHA256SUMS.asc"
 
 # --- SMART LOCAL FILE DETECTION ---
 # 1. Scriptin kendi bulunduğu dizini bul (Pipe ile gelmiyorsa)
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" &> /dev/null && pwd)" || true
+# v1.4.4: Script bir dosyadan çalışmıyorsa (curl ... | sudo bash) hiçbir yerel dosya alınmaz.
+# Yoksa çalışılan klasöre konmuş yabancı bir "guncel" ya da dil dosyası denetlenmeden kurulurdu.
+if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
+  SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)" || true
+else
+  SCRIPT_DIR="/dev/null"
+fi
 
 # 2. Adaylar:
 LOCAL_REPO_FILE="$SCRIPT_DIR/guncel"
-LOCAL_CWD_FILE="./guncel"
 LOCAL_LOGROTATE_FILE="$SCRIPT_DIR/logrotate.d/bigfive-updater"
 
 # 3. Kaynak Belirleme
@@ -39,15 +46,12 @@ SOURCE_TYPE=""
 if [[ -f "$LOCAL_REPO_FILE" && -s "$LOCAL_REPO_FILE" ]]; then
   SOURCE_FILE="$LOCAL_REPO_FILE"
   SOURCE_TYPE="Local (Repo/Script Dir)"
-elif [[ -f "$LOCAL_CWD_FILE" && -s "$LOCAL_CWD_FILE" ]]; then
-  SOURCE_FILE="$LOCAL_CWD_FILE"
-  SOURCE_TYPE="Local (Current Dir)"
 fi
 
 # 2. TEMP DOSYALAR - v1.4.3: cleanup function for maintainability
 TEMP_FILE="$(mktemp /tmp/guncel_install_XXXXXX)"
 TEMP_LOGROTATE="$(mktemp /tmp/logrotate_install_XXXXXX)"
-TEMP_PUBKEY="$(mktemp /tmp/guncel_pubkey_XXXXXX)"
+TEMP_GPGHOME="$(mktemp -d /tmp/guncel_gpg_XXXXXX)"
 TEMP_SHA256SUMS="$(mktemp /tmp/guncel_sha256sums_XXXXXX)"
 TEMP_SHA256SUMS_SIG="$(mktemp /tmp/guncel_sha256sums_sig_XXXXXX)"
 # Optional component temp files (created on demand)
@@ -57,9 +61,11 @@ TEMP_LANG_TR=""
 TEMP_LANG_EN=""
 
 cleanup_temp_files() {
-  rm -f "$TEMP_FILE" "$TEMP_LOGROTATE" "$TEMP_PUBKEY" "$TEMP_SHA256SUMS" \
+  rm -f "$TEMP_FILE" "$TEMP_LOGROTATE" "$TEMP_SHA256SUMS" \
     "$TEMP_SHA256SUMS_SIG" "$TEMP_COMPLETION" "$TEMP_MAN" \
     "$TEMP_LANG_TR" "$TEMP_LANG_EN"
+  gpgconf --homedir "$TEMP_GPGHOME" --kill all &> /dev/null || true
+  rm -rf "$TEMP_GPGHOME"
 }
 trap cleanup_temp_files EXIT
 
@@ -71,7 +77,7 @@ if [[ $EUID -ne 0 ]]; then
   else
     printf "%s❌ Bu script root yetkisi gerektirir.%s\n" "$RED" "$NC"
     printf "%sLütfen komutu başına 'sudo' ekleyerek çalıştırın:%s\n" "$RED" "$NC"
-    printf "%s   curl -fsSL https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/install.sh | sudo bash%s\n" "$BLUE" "$NC"
+    printf "%s   curl -fsSL https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/install.sh | sudo bash%s\n" "$BLUE" "$NC"
     exit 1
   fi
 fi
@@ -106,119 +112,68 @@ download_file() {
   fi
 }
 
-# GPG doğrulama fonksiyonu (v1.1.0)
-# AUDIT FIX: İzole GNUPGHOME + GPG yoksa kullanıcı uyarısı
-verify_gpg_signature() {
-  local file="$1"
-  local skip_gpg=false
+fetch_quiet() {
+  curl --proto '=https' --tlsv1.2 -fsSL "$1" -o "$2" 2> /dev/null ||
+    wget --secure-protocol=TLSv1_2 -qO "$2" "$1" 2> /dev/null
+}
 
-  # GPG kurulu mu?
+stop_install() {
+  printf "%s❌ %s%s\n" "$RED" "$1" "$NC"
+  printf "%s   %s%s\n" "$YELLOW" "$2" "$NC"
+  exit 1
+}
+
+# v1.4.4: gpg durum satırlarını okur (stdin). Yalnız yayın anahtarının geçerli imzası kabul edilir.
+gpg_status_ok() {
+  awk -v key="$RELEASE_KEY_FPR" '
+    $1 == "[GNUPG:]" && $2 == "GOODSIG" { good++ }
+    $1 == "[GNUPG:]" && $2 == "VALIDSIG" { valid++; if ($NF == key) ours++ }
+    END { exit !(good > 0 && valid > 0 && ours == valid) }'
+}
+
+# SHA256SUMS dosyasını indirir ve imzasını denetler (v1.1.0)
+# v1.4.4: Ayrı keyring, parmak izi denetimi; denetlenemeyen kurulum durur
+SUMS_VERIFIED=false
+verify_gpg_signature() {
+  local status
+  if [[ "$SUMS_VERIFIED" == "true" ]]; then return 0; fi
+
   if ! command -v gpg &> /dev/null; then
-    printf "%s⚠️  GPG bulunamadı, imza doğrulama yapılamıyor.%s\n" "$YELLOW" "$NC"
-    printf "%s   Kurulum için: apt install gnupg%s\n" "$BLUE" "$NC"
-    printf "%s   GPG doğrulama olmadan devam edilecek. Bu, indirilen dosyanın%s\n" "$YELLOW" "$NC"
-    printf "%s   bütünlüğünün kriptografik olarak doğrulanamayacağı anlamına gelir.%s\n" "$YELLOW" "$NC"
-    if [[ -t 0 ]]; then
-      printf "%s   GPG doğrulama olmadan devam etmek istiyor musunuz? [e/H]: %s" "$YELLOW" "$NC"
-      local user_confirm
-      read -r user_confirm
-      case "$user_confirm" in
-        [eEyY]) printf "%s   Kullanıcı onayı ile devam ediliyor...%s\n" "$BLUE" "$NC" ;;
-        *)
-          printf "%s❌ Kurulum iptal edildi.%s\n" "$RED" "$NC"
-          exit 1
-          ;;
-      esac
-    else
-      printf "%s   (Non-interactive mod: GPG doğrulama olmadan devam ediliyor)%s\n" "$YELLOW" "$NC"
-    fi
-    return 0
+    stop_install "gpg bulunamadı, indirilen dosyaların imzası denetlenemiyor. Hiçbir dosya doğrulanmadan kurulmaz." \
+      "Önce gpg kurun: apt install gnupg | dnf install gnupg2 | zypper install gpg2 | pacman -S gnupg | apk add gnupg"
   fi
 
   printf "%s🔐 GPG imza doğrulaması başlatılıyor...%s\n" "$BLUE" "$NC"
 
-  # AUDIT FIX: İzole GNUPGHOME - sistem keyring'ini kirletme
-  local ISOLATED_GNUPGHOME
-  ISOLATED_GNUPGHOME=$(mktemp -d /tmp/bigfive_gpg_XXXXXX)
-  chmod 700 "$ISOLATED_GNUPGHOME"
-  export GNUPGHOME="$ISOLATED_GNUPGHOME"
-
-  # Public key'i indir ve import et (TLS 1.2+)
-  if curl --proto '=https' --tlsv1.2 -fsSL "$GPG_PUBKEY_URL" -o "$TEMP_PUBKEY" 2> /dev/null ||
-    wget --secure-protocol=TLSv1_2 -qO "$TEMP_PUBKEY" "$GPG_PUBKEY_URL" 2> /dev/null; then
-    if gpg --import "$TEMP_PUBKEY" 2> /dev/null; then
-      printf "%s   ✓ Public key import edildi (izole keyring)%s\n" "$GREEN" "$NC"
-    else
-      printf "%s⚠️  Public key import edilemedi, GPG doğrulama atlanıyor.%s\n" "$YELLOW" "$NC"
-      skip_gpg=true
-    fi
-  else
-    printf "%s⚠️  Public key indirilemedi, GPG doğrulama atlanıyor.%s\n" "$YELLOW" "$NC"
-    skip_gpg=true
+  if ! fetch_quiet "$GPG_PUBKEY_URL" "$TEMP_GPGHOME/pubkey.asc" ||
+    ! gpg --homedir "$TEMP_GPGHOME" --batch --import "$TEMP_GPGHOME/pubkey.asc" 2> /dev/null; then
+    stop_install "Yayın anahtarı alınamadı, imza denetlenemiyor. Kurulum durdu." "Bağlantıyı denetleyip yeniden deneyin."
+  fi
+  if ! fetch_quiet "$GPG_SHA256SUMS_URL" "$TEMP_SHA256SUMS" || ! fetch_quiet "$GPG_SHA256SUMS_SIG_URL" "$TEMP_SHA256SUMS_SIG"; then
+    stop_install "SHA256SUMS ya da imzası indirilemedi. Kurulum durdu." "Bağlantıyı denetleyip yeniden deneyin."
   fi
 
-  if [[ "$skip_gpg" == "true" ]]; then
-    rm -rf "$ISOLATED_GNUPGHOME"
-    unset GNUPGHOME
-    return 0
+  if ! status="$(gpg --homedir "$TEMP_GPGHOME" --batch --no-auto-key-retrieve --status-fd 1 --verify "$TEMP_SHA256SUMS_SIG" "$TEMP_SHA256SUMS" 2> /dev/null)" ||
+    ! gpg_status_ok <<< "$status"; then
+    stop_install "İmza geçersiz ya da başka bir anahtarla atılmış! Kurulum durdu." "Beklenen anahtar: $RELEASE_KEY_FPR"
   fi
-
-  # SHA256SUMS ve imzasını indir (TLS 1.2+)
-  if ! curl --proto '=https' --tlsv1.2 -fsSL "$GPG_SHA256SUMS_URL" -o "$TEMP_SHA256SUMS" 2> /dev/null &&
-    ! wget --secure-protocol=TLSv1_2 -qO "$TEMP_SHA256SUMS" "$GPG_SHA256SUMS_URL" 2> /dev/null; then
-    printf "%s⚠️  SHA256SUMS indirilemedi, GPG doğrulama atlanıyor.%s\n" "$YELLOW" "$NC"
-    rm -rf "$ISOLATED_GNUPGHOME"
-    unset GNUPGHOME
-    return 0
-  fi
-
-  if ! curl --proto '=https' --tlsv1.2 -fsSL "$GPG_SHA256SUMS_SIG_URL" -o "$TEMP_SHA256SUMS_SIG" 2> /dev/null &&
-    ! wget --secure-protocol=TLSv1_2 -qO "$TEMP_SHA256SUMS_SIG" "$GPG_SHA256SUMS_SIG_URL" 2> /dev/null; then
-    printf "%s⚠️  SHA256SUMS.asc indirilemedi, GPG doğrulama atlanıyor.%s\n" "$YELLOW" "$NC"
-    rm -rf "$ISOLATED_GNUPGHOME"
-    unset GNUPGHOME
-    return 0
-  fi
-
-  # GPG imza doğrulama
-  if gpg --verify "$TEMP_SHA256SUMS_SIG" "$TEMP_SHA256SUMS" 2> /dev/null; then
-    printf "%s   ✓ GPG imzası doğrulandı%s\n" "$GREEN" "$NC"
-  else
-    printf "%s❌ GPG imza doğrulaması başarısız!%s\n" "$RED" "$NC"
-    printf "%s   Dosya değiştirilmiş olabilir. Kurulum iptal edildi.%s\n" "$RED" "$NC"
-    rm -rf "$ISOLATED_GNUPGHOME"
-    unset GNUPGHOME
-    exit 1
-  fi
-
-  # SHA256 checksum doğrulama
-  local expected_hash
-  # Sadece "guncel" dosyasını bul (guncel.bash, guncel.8 değil)
-  expected_hash=$(grep -E "  guncel$" "$TEMP_SHA256SUMS" 2> /dev/null | awk '{print $1}')
-  local actual_hash
-  actual_hash=$(sha256sum "$file" | awk '{print $1}')
-
-  if [[ -n "$expected_hash" && "$expected_hash" == "$actual_hash" ]]; then
-    printf "%s   ✓ SHA256 checksum doğrulandı%s\n" "$GREEN" "$NC"
-  elif [[ -n "$expected_hash" ]]; then
-    printf "%s❌ SHA256 checksum uyuşmuyor!%s\n" "$RED" "$NC"
-    printf "%s   Beklenen: %s%s\n" "$RED" "$expected_hash" "$NC"
-    printf "%s   Bulunan:  %s%s\n" "$RED" "$actual_hash" "$NC"
-    rm -rf "$ISOLATED_GNUPGHOME"
-    unset GNUPGHOME
-    exit 1
-  else
-    printf "%s⚠️  SHA256SUMS dosyasında 'guncel' bulunamadı, checksum atlanıyor.%s\n" "$YELLOW" "$NC"
-  fi
-
-  # İzole GNUPGHOME temizliği
-  rm -rf "$ISOLATED_GNUPGHOME"
-  unset GNUPGHOME
-
-  return 0
+  SUMS_VERIFIED=true
+  printf "%s   ✓ GPG imzası doğrulandı%s\n" "$GREEN" "$NC"
 }
 
-printf "\n%s>>> BigFive Updater Kurulum (Night-V1.4.3)%s\n" "$BLUE" "$NC"
+# verify_download <dosya> <yayındaki adı>: imzalı SHA256SUMS ile karşılaştırır
+verify_download() {
+  local expected_hash actual_hash
+  verify_gpg_signature
+  expected_hash="$(awk -v name="$2" '$2 == name { print $1; exit }' "$TEMP_SHA256SUMS")"
+  actual_hash="$(sha256sum "$1" | awk '{print $1}')"
+  if [[ -z "$expected_hash" || "$expected_hash" != "$actual_hash" ]]; then
+    stop_install "$2: SHA256 checksum uyuşmuyor! Kurulum durdu." "Beklenen: ${expected_hash:-yok} | Bulunan: $actual_hash"
+  fi
+  printf "%s   ✓ %s doğrulandı%s\n" "$GREEN" "$2" "$NC"
+}
+
+printf "\n%s>>> BigFive Updater Kurulum (Night-V1.4.4)%s\n" "$BLUE" "$NC"
 
 # İndirme veya Kopyalama Mantığı
 if [[ -n "$SOURCE_FILE" ]]; then
@@ -248,7 +203,7 @@ fi
 
 # 3.1 GPG DOĞRULAMA (v1.1.0) - Uzaktan indirme durumunda
 if [[ -z "$SOURCE_FILE" ]]; then
-  verify_gpg_signature "$TEMP_FILE"
+  verify_download "$TEMP_FILE" guncel
 else
   printf "%s📂 Yerel dosya kullanılıyor, GPG doğrulama atlandı.%s\n" "$YELLOW" "$NC"
 fi
@@ -314,7 +269,18 @@ if command -v logrotate &> /dev/null; then
     cp "$LOCAL_LOGROTATE_FILE" "$TEMP_LOGROTATE"
     printf "📂 Logrotate config: %sLocal%s\n" "$YELLOW" "$NC"
   else
-    download_file "$LOGROTATE_REPO_URL" "$TEMP_LOGROTATE"
+    # v1.4.4: İndirilmez, burada yazılır (logrotate.d/bigfive-updater ile aynı): dosya SHA256SUMS'ta yok
+    cat > "$TEMP_LOGROTATE" << 'LOGROTATE'
+/var/log/bigfive-updater/*.log {
+    weekly
+    rotate 4
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0600 root root
+}
+LOGROTATE
   fi
 
   if install -m 0644 -o root -g root "$TEMP_LOGROTATE" "$LOGROTATE_DEST"; then
@@ -331,7 +297,7 @@ fi
 printf "\n%s>>> Bash Completion%s\n" "$BLUE" "$NC"
 
 BASH_COMPLETION_DIR="/usr/share/bash-completion/completions"
-BASH_COMPLETION_URL="https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/guncel.bash"
+BASH_COMPLETION_URL="https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/guncel.bash"
 LOCAL_COMPLETION_FILE="$SCRIPT_DIR/completions/guncel.bash"
 TEMP_COMPLETION="$(mktemp /tmp/guncel_completion_XXXXXX)"
 
@@ -344,6 +310,7 @@ if [[ -d "$BASH_COMPLETION_DIR" ]]; then
     if curl --proto '=https' --tlsv1.2 -fsSL "$BASH_COMPLETION_URL" -o "$TEMP_COMPLETION" 2> /dev/null ||
       wget --secure-protocol=TLSv1_2 -qO "$TEMP_COMPLETION" "$BASH_COMPLETION_URL" 2> /dev/null; then
       printf "➡️  İndiriliyor: %s\n" "$BASH_COMPLETION_URL"
+      verify_download "$TEMP_COMPLETION" guncel.bash
     else
       printf "%s⚠️  Bash completion indirilemedi (opsiyonel).%s\n" "$YELLOW" "$NC"
       TEMP_COMPLETION=""
@@ -401,7 +368,7 @@ fi
 printf "\n%s>>> Man Page%s\n" "$BLUE" "$NC"
 
 MAN_DIR="/usr/share/man/man8"
-MAN_URL="https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/guncel.8"
+MAN_URL="https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/guncel.8"
 LOCAL_MAN_FILE="$SCRIPT_DIR/docs/guncel.8"
 TEMP_MAN="$(mktemp /tmp/guncel_man_XXXXXX)"
 
@@ -414,6 +381,7 @@ if [[ -d "$MAN_DIR" ]]; then
     if curl --proto '=https' --tlsv1.2 -fsSL "$MAN_URL" -o "$TEMP_MAN" 2> /dev/null ||
       wget --secure-protocol=TLSv1_2 -qO "$TEMP_MAN" "$MAN_URL" 2> /dev/null; then
       printf "➡️  İndiriliyor: %s\n" "$MAN_URL"
+      verify_download "$TEMP_MAN" guncel.8
     else
       printf "%s⚠️  Man page indirilemedi (opsiyonel).%s\n" "$YELLOW" "$NC"
       TEMP_MAN=""
@@ -461,8 +429,8 @@ printf "\n%s>>> Dil Dosyaları (i18n)%s\n" "$BLUE" "$NC"
 LANG_INSTALL_DIR="/usr/share/bigfive-updater/lang"
 LOCAL_LANG_TR="$SCRIPT_DIR/lang/tr.sh"
 LOCAL_LANG_EN="$SCRIPT_DIR/lang/en.sh"
-LANG_TR_URL="https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/tr.sh"
-LANG_EN_URL="https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/en.sh"
+LANG_TR_URL="https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/tr.sh"
+LANG_EN_URL="https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/en.sh"
 TEMP_LANG_TR="$(mktemp /tmp/guncel_lang_tr_XXXXXX)"
 TEMP_LANG_EN="$(mktemp /tmp/guncel_lang_en_XXXXXX)"
 
@@ -480,6 +448,7 @@ else
     if curl --proto '=https' --tlsv1.2 -fsSL "$LANG_TR_URL" -o "$TEMP_LANG_TR" 2> /dev/null ||
       wget --secure-protocol=TLSv1_2 -qO "$TEMP_LANG_TR" "$LANG_TR_URL" 2> /dev/null; then
       printf "➡️  İndiriliyor: %s\n" "$LANG_TR_URL"
+      verify_download "$TEMP_LANG_TR" tr.sh
     else
       TEMP_LANG_TR=""
     fi
@@ -499,6 +468,7 @@ else
     if curl --proto '=https' --tlsv1.2 -fsSL "$LANG_EN_URL" -o "$TEMP_LANG_EN" 2> /dev/null ||
       wget --secure-protocol=TLSv1_2 -qO "$TEMP_LANG_EN" "$LANG_EN_URL" 2> /dev/null; then
       printf "➡️  İndiriliyor: %s\n" "$LANG_EN_URL"
+      verify_download "$TEMP_LANG_EN" en.sh
     else
       TEMP_LANG_EN=""
     fi

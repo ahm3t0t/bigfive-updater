@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # BigFive Updater - Türkçe Dil Dosyası
 # Language: Turkish (tr)
-# Version: 6.5.1 Fluent Edition India
+# Version: 6.5.2 Fluent Edition India
 # Encoding: UTF-8
 
 # ============================================
@@ -55,7 +55,16 @@ MSG_SUCCESS_UPDATE_DONE="[+] GÜNCELLEME TAMAMLANDI"
 # WARNING - Uyarı Mesajları
 # ============================================
 MSG_WARN_REPO_ACCESS="Repo dosyalarına erişilemiyor. Self-update devre dışı."
-MSG_WARN_SHA256_MISSING="SHA256SUMS dosyası bulunamadı, doğrulama atlanıyor."
+MSG_WARN_UPDATE_NOT_CHECKED="Yeni sürüm olup olmadığı denetlenemedi. Kurulu sürümle devam edildi."
+MSG_UPDATE_NOT_INSTALLED="Yeni sürüm KURULMADI; kurulu sürümle devam ediliyor."
+MSG_HINT_UPDATE_RELEASES="Sürümler: https://github.com/ahm3t0t/bigfive-updater/releases"
+MSG_WARN_UPDATE_NO_GPG="gpg kurulu değil, yeni sürümün imzası denetlenemiyor."
+MSG_HINT_UPDATE_NO_GPG="gpg kurun: apt install gnupg | dnf install gnupg2 | zypper install gpg2 | pacman -S gnupg | apk add gnupg"
+MSG_WARN_UPDATE_NO_SIG="Yeni sürümün imza dosyaları indirilemedi."
+MSG_WARN_UPDATE_NO_KEY="Yayın anahtarı indirilemedi, yeni sürümün imzası denetlenemiyor."
+MSG_ERR_UPDATE_BAD_SIG="Yeni sürümün imzası geçersiz ya da başka bir anahtarla atılmış! Kurulmadı, program durdu; sistem güncellemesi de yapılmadı."
+MSG_ERR_UPDATE_BAD_SUM="Yeni sürümün SHA256 özeti tutmuyor! Kurulmadı, program durdu; sistem güncellemesi de yapılmadı."
+MSG_HINT_UPDATE_BAD_SIG="Yalnız sistemi güncellemek için: sudo SELF_UPDATE_DISABLED=true guncel"
 MSG_WARN_BACKUP_FAILED="Yedek oluşturulamadı, devam ediliyor."
 MSG_WARN_DNF_LOCK_WAIT="DNF kilidi bekleniyor... (%d/%d)"
 MSG_WARN_TIMESHIFT_TIMEOUT="Timeshift snapshot zaman aşımına uğradı (%ds)"
@@ -65,36 +74,28 @@ MSG_WARN_SNAPPER_FAILED="Snapper snapshot oluşturulamadı."
 MSG_WARN_FLATPAK_ERROR="Flatpak hata verdi."
 MSG_WARN_SNAP_ERROR="Snap hata verdi."
 MSG_WARN_FIRMWARE_FAILED="Firmware kontrolü başarısız (exit code: %d)"
-MSG_WARN_GPG_MISSING="GPG bulunamadı, imza doğrulama atlanıyor."
-MSG_WARN_GPG_KEY_FAIL="Public key indirilemedi, GPG doğrulama atlanıyor."
-MSG_WARN_GPG_IMPORT_FAIL="Public key import edilemedi, GPG doğrulama atlanıyor."
-MSG_WARN_GPG_SIG_MISSING="SHA256SUMS.asc bulunamadı, GPG doğrulama atlanıyor."
 
 # ============================================
 # ERROR - Hata Mesajları
 # ============================================
 MSG_ERR_NO_CURL="Sistemde 'curl' veya 'wget' bulunamadı!"
 MSG_ERR_NO_SUDO="Sudo yok ve root değilsin."
-MSG_ERR_SHA256_FAIL="SHA256 doğrulama başarısız! Güncelleme iptal edildi."
 MSG_ERR_COPY_FAIL="Güncelleme kopyalanamadı!"
 MSG_ERR_APT_LOCK="APT kilitleri kaldırılamadı."
 MSG_ERR_DNF_LOCK="DNF kilidi zaman aşımı!"
 MSG_ERR_ALREADY_RUNNING="Başka bir güncelleme işlemi zaten çalışıyor."
 MSG_ERR_NO_INTERNET="İnternet bağlantısı kurulamadı."
-MSG_ERR_GPG_FAIL="GPG imza doğrulaması başarısız! Güncelleme iptal edildi."
 
 # ============================================
 # HINTS - Çözüm Önerileri
 # ============================================
 MSG_HINT_INSTALL_CURL="apt install curl veya dnf install curl ile kurabilirsiniz."
 MSG_HINT_NO_SUDO="sudo kurulu değilse: su -c 'dnf install sudo' veya root olarak çalıştırın."
-MSG_HINT_SHA256_FAIL="Dosya bozulmuş olabilir. Daha sonra tekrar deneyin veya manuel kurulum yapın."
 MSG_HINT_COPY_FAIL="Disk dolu olabilir veya yazma izni yok. 'df -h' ve 'ls -la /usr/local/bin/' ile kontrol edin."
 MSG_HINT_APT_LOCK="Başka bir güncelleme çalışıyor olabilir. 'sudo lsof /var/lib/dpkg/lock-frontend' ile kontrol edin."
 MSG_HINT_DNF_LOCK="'pgrep -a dnf' ile çalışan işlemi bulun veya bekleyin. GNOME Software açıksa kapatın."
 MSG_HINT_ALREADY_RUNNING="'pgrep -a guncel' ile kontrol edin. Gerekirse 'sudo rm %s' ile kilidi kaldırın."
 MSG_HINT_NO_INTERNET="'ping -c 1 google.com' ile bağlantıyı test edin. DNS veya ağ ayarlarını kontrol edin."
-MSG_HINT_GPG_FAIL="Dosya değiştirilmiş olabilir. Manuel kurulum: curl -fsSL https://raw.githubusercontent.com/CalmKernelTR/bigfive-updater/main/install.sh | sudo bash"
 
 # ============================================
 # HELP - Yardım Metinleri
@@ -184,7 +185,7 @@ MSG_DOCTOR_PERMS_WARN="Kontrol: %s"
 MSG_DOCTOR_CHECK_GPG="GPG keyring..."
 MSG_DOCTOR_GPG_OK="GPG mevcut, %d anahtar"
 MSG_DOCTOR_GPG_NOKEYS="GPG mevcut, anahtar yok"
-MSG_DOCTOR_GPG_NOTFOUND="GPG kurulu değil (opsiyonel)"
+MSG_DOCTOR_GPG_NOTFOUND="GPG kurulu değil (self-update için gerekli)"
 MSG_DOCTOR_CHECK_LOCK="Kilit dosyası..."
 MSG_DOCTOR_LOCK_OK="Kilit dosyası yok (çalışmaya hazır)"
 MSG_DOCTOR_LOCK_ACTIVE="Başka bir örnek çalışıyor (PID: %s)"

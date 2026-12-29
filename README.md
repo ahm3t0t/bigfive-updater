@@ -2,9 +2,9 @@
 
 **One command. All distros. Zero nonsense.**
 
-[![CI](https://github.com/CalmKernelTR/bigfive-updater/actions/workflows/ci.yml/badge.svg)](https://github.com/CalmKernelTR/bigfive-updater/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/github/v/release/CalmKernelTR/bigfive-updater?sort=semver&label=Version)](https://github.com/CalmKernelTR/bigfive-updater/releases)
-[![License: MIT](https://img.shields.io/github/license/CalmKernelTR/bigfive-updater)](LICENSE)
+[![CI](https://github.com/ahm3t0t/bigfive-updater/actions/workflows/ci.yml/badge.svg)](https://github.com/ahm3t0t/bigfive-updater/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/release/ahm3t0t/bigfive-updater?sort=semver&label=Version)](https://github.com/ahm3t0t/bigfive-updater/releases)
+[![License: MIT](https://img.shields.io/github/license/ahm3t0t/bigfive-updater)](LICENSE)
 
 ---
 
@@ -32,7 +32,7 @@ It detects your distro, picks the right package manager, runs the update with sa
 
 ```bash
 # Universal (all distros)
-curl -fsSL https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/install.sh | sudo bash
+curl -fsSL https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/install.sh | sudo bash
 
 # Arch Linux (AUR)
 yay -S bigfive-updater

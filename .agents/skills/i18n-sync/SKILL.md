@@ -25,7 +25,7 @@ Her dil dosyasının yapısı:
 #!/usr/bin/env bash
 # BigFive Updater - Türkçe Dil Dosyası
 # Language: Turkish (tr)
-# Version: 6.5.1 Fluent Edition India
+# Version: X.Y.Z Fluent Edition India
 # Encoding: UTF-8
 
 # ============================================

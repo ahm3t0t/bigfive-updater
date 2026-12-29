@@ -3,11 +3,11 @@
 # SC2059: i18n için printf format string'de değişken kullanımı gerekli
 #
 # BigFive Updater
-# GitHub: https://github.com/CalmKernelTR/bigfive-updater
+# GitHub: https://github.com/ahm3t0t/bigfive-updater
 #
 
 # --- AYARLAR ---
-VERSION="6.5.1"
+VERSION="6.5.2"
 EDITION="Fluent"
 CODENAME="India"
 
@@ -17,11 +17,13 @@ BIGFIVE_LANG="${BIGFIVE_LANG:-}" # Env var ile override
 LOG_DIR="/var/log/bigfive-updater"
 LOG_FILE="$LOG_DIR/update_$(date +%Y%m%d_%H%M%S).log"
 # v5.4.5: Releases URL kullan (CDN cache sorunu önlenir - raw.githubusercontent.com cache'lenebilir)
-GITHUB_RAW_URL="https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/guncel"
-GITHUB_SHA256_URL="https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/SHA256SUMS"
+GITHUB_RAW_URL="https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/guncel"
+GITHUB_SHA256_URL="https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/SHA256SUMS"
 # v6.2.0: GPG imza doğrulaması URL'leri
-GITHUB_SHA256_SIG_URL="https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/SHA256SUMS.asc"
-GITHUB_PUBKEY_URL="https://raw.githubusercontent.com/CalmKernelTR/bigfive-updater/main/pubkey.asc"
+GITHUB_SHA256_SIG_URL="https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/SHA256SUMS.asc"
+GITHUB_PUBKEY_URL="https://raw.githubusercontent.com/ahm3t0t/bigfive-updater/main/pubkey.asc"
+# v6.5.2: Yayın anahtarının parmak izi. İndirilen anahtar başka biriyse güncelleme kurulmaz.
+RELEASE_KEY_FPR="A9B7CABC5BC1960878958003E5B757C69EFF27BF"
 CONFIG_FILE="/etc/bigfive-updater.conf"
 
 # STRICT MODE
@@ -156,6 +158,14 @@ load_config() {
 load_config
 
 # --- i18n: DİL DOSYASI YÜKLEME (v6.0.0) ---
+ACTIVE_LANG="tr"
+
+# v6.5.2: Dil dosyasında karşılığı olmayan yeni mesajlar için.
+# Self-update yalnız bu dosyayı değiştirir, kurulu dil dosyaları eski kalabilir.
+say() {
+  if [[ "${ACTIVE_LANG:-tr}" == "en" ]]; then printf '%s' "$2"; else printf '%s' "$1"; fi
+}
+
 load_language() {
   local lang_code="${1:-}"
   local lang_file=""
@@ -182,6 +192,8 @@ load_language() {
     *) lang_code="tr" ;; # Varsayılan
   esac
 
+  ACTIVE_LANG="$lang_code"
+
   # Dil dosyasını bul
   # 1. Kurulu dizin
   # 2. Geliştirme dizini (script'in yanında)
@@ -202,8 +214,24 @@ load_language() {
 load_language ""
 
 # --- TRAP & LOGGING ---
+# v6.5.2: Denetlenemediği için kurulmayan sürüm. Her çıkışta, en sonda, sessiz ve JSON kipinde de stderr'e yazılır:
+# tek bir dosyayı engelleyen biri, makineyi yıllarca fark edilmeden eski sürümde tutamasın.
+UPDATE_NOT_VERIFIED=""
+report_unverified_update() {
+  [[ -n "$UPDATE_NOT_VERIFIED" ]] || return 0
+  {
+    printf '\n%s!!! ==================================================================%s\n' "${RED}${BOLD}" "${NC}"
+    printf '%s!!! guncel v%s: %s%s\n' "${RED}${BOLD}" "$VERSION" "$UPDATE_NOT_VERIFIED" "${NC}"
+    printf '%s!!! ==================================================================%s\n' "${RED}${BOLD}" "${NC}"
+  } >&2
+  if [ -f "$LOG_FILE" ]; then
+    echo "[$(date '+%F %T')] ERROR: SELF-UPDATE NOT VERIFIED, NOT INSTALLED (installed: v$VERSION): $UPDATE_NOT_VERIFIED" >> "$LOG_FILE"
+  fi
+}
+
 finish_logging() {
   local ec=$?
+  report_unverified_update || true
   if [ -f "$LOG_FILE" ]; then
     echo "[$(date '+%F %T')] INFO: Finished with exit_code=$ec" >> "$LOG_FILE"
   fi
@@ -787,68 +815,112 @@ download_file() {
   fi
 }
 
+# v6.5.2: İlk sürüm ikincisinden eski mi? Sayı olmayan sürüm eski sayılır.
+version_is_older() {
+  local -a a b
+  local i
+  [[ "$1" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 0
+  [[ "$2" =~ ^[0-9]+(\.[0-9]+)*$ ]] || return 1
+  IFS=. read -r -a a <<< "$1"
+  IFS=. read -r -a b <<< "$2"
+  for ((i = 0; i < ${#a[@]} || i < ${#b[@]}; i++)); do
+    if ((10#${a[i]:-0} < 10#${b[i]:-0})); then return 0; fi
+    if ((10#${a[i]:-0} > 10#${b[i]:-0})); then return 1; fi
+  done
+  return 1
+}
+
+# v6.5.2: gpg durum satırlarını okur (stdin). Yalnız yayın anahtarının geçerli imzası kabul edilir.
+# VALIDSIG satırının son alanı ana anahtarın parmak izidir; "Good signature" metni kimin imzası olduğunu söylemez.
+gpg_status_ok() {
+  awk -v key="$RELEASE_KEY_FPR" '
+    $1 == "[GNUPG:]" && $2 == "GOODSIG" { good++ }
+    $1 == "[GNUPG:]" && $2 == "VALIDSIG" { valid++; if ($NF == key) ours++ }
+    END { exit !(good > 0 && valid > 0 && ours == valid) }'
+}
+
 # v6.2.0: GPG imza doğrulaması (self-update güvenliği için)
-# v6.2.1: GNUPGHOME izolasyonu eklendi (keyring kirliliği önlenir)
-# Returns: 0=verified, 1=failed, 2=skipped (gpg not available)
+# v6.2.1: Ayrı keyring (sistem keyring'i kirlenmez)
+# v6.5.2: Parmak izi denetimi; doğrulanamayan hiçbir durum "atlandı" sayılmaz
+# Returns: 0=doğrulandı, 1=imza geçersiz ya da başka anahtarın, 2=doğrulanamadı (gpg ya da anahtar yok)
 verify_gpg_signature() {
   local sha256_file="$1"
   local sha256_sig_file="$2"
+  local gpg_home status rc=0
 
-  # GPG kurulu mu?
+  command -v gpg &> /dev/null || return 2
+  gpg_home="$(mktemp -d "${TMPDIR:-/tmp}/bigfive_gpg_XXXXXX")" || return 2
+  chmod 700 "$gpg_home"
+
+  if ! download_file "$GITHUB_PUBKEY_URL" "$gpg_home/pubkey.asc" 2> /dev/null; then
+    rc=2
+  elif ! gpg --homedir "$gpg_home" --batch --yes --import "$gpg_home/pubkey.asc" 2> /dev/null; then
+    rc=2
+  elif ! status="$(timeout 30 gpg --homedir "$gpg_home" --batch --no-auto-key-retrieve --status-fd 1 --verify "$sha256_sig_file" "$sha256_file" 2> /dev/null)"; then
+    rc=1
+  elif ! gpg_status_ok <<< "$status"; then
+    rc=1
+  fi
+
+  gpgconf --homedir "$gpg_home" --kill all &> /dev/null || true
+  rm -rf "$gpg_home"
+  return "$rc"
+}
+
+# v6.5.2: İndirilen programı imzalı SHA256SUMS ile karşılaştırır.
+# Returns: 0=kurulabilir, 1=reddedildi, 2=doğrulanamadı. 0 dışında hiçbir şey kurulmaz.
+verify_release() {
+  local remote_file="$1" remote_hash="$2" sums="$3" sig="$4"
+  local rc=0 expected remote_version
+  local not_installed manual
+  not_installed="${MSG_UPDATE_NOT_INSTALLED:-$(say "Yeni sürüm KURULMADI; kurulu sürümle devam ediliyor." "The new version was NOT installed; continuing with the installed one.")}"
+  manual="${MSG_HINT_UPDATE_RELEASES:-$(say "Sürümler: https://github.com/ahm3t0t/bigfive-updater/releases" "Releases: https://github.com/ahm3t0t/bigfive-updater/releases")}"
+
   if ! command -v gpg &> /dev/null; then
-    print_warning "${MSG_WARN_GPG_MISSING:-GPG bulunamadı, imza doğrulama atlanıyor.}"
+    UPDATE_NOT_VERIFIED="${MSG_WARN_UPDATE_NO_GPG:-$(say "gpg kurulu değil, yeni sürümün imzası denetlenemiyor." "gpg is not installed, the signature of the new version cannot be checked.")} $not_installed"
+    print_warning_with_hint "$UPDATE_NOT_VERIFIED" \
+      "${MSG_HINT_UPDATE_NO_GPG:-$(say "gpg kurun: apt install gnupg | dnf install gnupg2 | zypper install gpg2 | pacman -S gnupg | apk add gnupg" "Install gpg: apt install gnupg | dnf install gnupg2 | zypper install gpg2 | pacman -S gnupg | apk add gnupg")}"
     return 2
   fi
 
-  local temp_pubkey temp_gpghome old_gnupghome
-  temp_pubkey="$(safe_mktemp gpg_pubkey)" || return 2
-  temp_gpghome="$(mktemp -d "${TMPDIR:-/tmp}/bigfive_gpg_XXXXXX")" || {
-    rm -f "$temp_pubkey"
-    return 2
-  }
-  chmod 700 "$temp_gpghome"
-
-  # Cleanup trap: hem dosya hem dizin temizle (boş string koruması ile)
-  trap '[[ -n "$temp_pubkey" ]] && rm -f "$temp_pubkey"; [[ -n "$temp_gpghome" && -d "$temp_gpghome" ]] && rm -rf "$temp_gpghome"' RETURN
-
-  # İzole GPG keyring kullan (sistem keyring'i kirletmez)
-  old_gnupghome="${GNUPGHOME:-}"
-  export GNUPGHOME="$temp_gpghome"
-
-  # Helper: GNUPGHOME restore
-  _restore_gnupghome() {
-    if [[ -n "$old_gnupghome" ]]; then
-      export GNUPGHOME="$old_gnupghome"
-    else
-      unset GNUPGHOME
-    fi
-  }
-
-  # Public key indir
-  if ! download_file "$GITHUB_PUBKEY_URL" "$temp_pubkey" 2> /dev/null; then
-    _restore_gnupghome
-    print_warning "${MSG_WARN_GPG_KEY_FAIL:-Public key indirilemedi, GPG doğrulama atlanıyor.}"
+  if ! download_file "$GITHUB_SHA256_URL" "$sums" 2> /dev/null || ! download_file "$GITHUB_SHA256_SIG_URL" "$sig" 2> /dev/null; then
+    UPDATE_NOT_VERIFIED="${MSG_WARN_UPDATE_NO_SIG:-$(say "Yeni sürümün imza dosyaları indirilemedi." "The signature files of the new version could not be downloaded.")} $not_installed"
+    print_warning_with_hint "$UPDATE_NOT_VERIFIED" "$manual"
     return 2
   fi
 
-  # Public key import (izole keyring'e)
-  if ! gpg --batch --yes --import "$temp_pubkey" 2> /dev/null; then
-    _restore_gnupghome
-    print_warning "${MSG_WARN_GPG_IMPORT_FAIL:-Public key import edilemedi, GPG doğrulama atlanıyor.}"
+  verify_gpg_signature "$sums" "$sig" || rc=$?
+  if [[ $rc -eq 2 ]]; then
+    UPDATE_NOT_VERIFIED="${MSG_WARN_UPDATE_NO_KEY:-$(say "Yayın anahtarı indirilemedi, yeni sürümün imzası denetlenemiyor." "The release key could not be downloaded, the signature of the new version cannot be checked.")} $not_installed"
+    print_warning_with_hint "$UPDATE_NOT_VERIFIED" "$manual"
     return 2
-  fi
-
-  # İmza doğrula (30 saniye timeout)
-  if timeout 30 gpg --batch --verify "$sha256_sig_file" "$sha256_file" 2> /dev/null; then
-    _restore_gnupghome
-    print_info "${MSG_INFO_GPG_OK:-GPG imza doğrulaması başarılı.}"
-    return 0
-  else
-    _restore_gnupghome
-    print_error_with_hint "${MSG_ERR_GPG_FAIL:-GPG imza doğrulaması başarısız! Güncelleme iptal edildi.}" \
-      "${MSG_HINT_GPG_FAIL:-Dosya değiştirilmiş olabilir. Manuel kurulum: curl -fsSL .../install.sh | sudo bash}" "E032"
+  elif [[ $rc -ne 0 ]]; then
+    UPDATE_NOT_VERIFIED="${MSG_ERR_UPDATE_BAD_SIG:-$(say "Yeni sürümün imzası geçersiz ya da başka bir anahtarla atılmış! Kurulmadı, program durdu; sistem güncellemesi de yapılmadı." "The signature of the new version is invalid or was made with another key! Not installed, and the program stopped; the system was not updated either.")}"
+    print_error_with_hint "$UPDATE_NOT_VERIFIED" \
+      "${MSG_HINT_UPDATE_BAD_SIG:-$(say "Yalnız sistemi güncellemek için: sudo SELF_UPDATE_DISABLED=true guncel" "To update only the system: sudo SELF_UPDATE_DISABLED=true guncel")} | $manual" "E032"
     return 1
   fi
+  print_info "${MSG_INFO_GPG_OK:-GPG imza doğrulaması başarılı.}"
+
+  # v5.4.4 FIX: Sadece "guncel" dosyasını yakala (guncel.bash, guncel.8 değil)
+  expected="$(awk '$2 == "guncel" { print $1; exit }' "$sums")"
+  if [[ -z "$expected" || "$expected" != "$remote_hash" ]]; then
+    UPDATE_NOT_VERIFIED="${MSG_ERR_UPDATE_BAD_SUM:-$(say "Yeni sürümün SHA256 özeti tutmuyor! Kurulmadı, program durdu; sistem güncellemesi de yapılmadı." "The SHA256 checksum of the new version does not match! Not installed, and the program stopped; the system was not updated either.")}"
+    print_error_with_hint "$UPDATE_NOT_VERIFIED" \
+      "${MSG_HINT_UPDATE_BAD_SIG:-$(say "Yalnız sistemi güncellemek için: sudo SELF_UPDATE_DISABLED=true guncel" "To update only the system: sudo SELF_UPDATE_DISABLED=true guncel")} | $manual" "E030"
+    echo "[$(date '+%F %T')] ERROR: SHA256 mismatch - Expected: ${expected:-none}, Got: $remote_hash" >> "$LOG_FILE"
+    return 1
+  fi
+  print_info "${MSG_INFO_SHA256_OK:-SHA256 doğrulama başarılı.}"
+
+  # İmzası doğru ama eski bir sürüm, düzeltilmiş hataları geri getirir
+  remote_version="$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' "$remote_file" | head -n 1)"
+  if version_is_older "$remote_version" "$VERSION"; then
+    UPDATE_NOT_VERIFIED="$(say "Sunulan sürüm daha eski (${remote_version:-?} < $VERSION), kurulmadı." "The offered version is older (${remote_version:-?} < $VERSION), not installed.")"
+    print_info "$UPDATE_NOT_VERIFIED"
+    return 2
+  fi
+  return 0
 }
 
 # v6.0.2: Disk alanı kontrolü
@@ -1068,6 +1140,10 @@ check_connectivity() {
       printf '%sKısmi (Repo erişimi yok).%s\n' "${YELLOW}" "${NC}"
     fi
     print_warning "${MSG_WARN_REPO_ACCESS:-Repo dosyalarına erişilemiyor. Self-update devre dışı.}"
+    # Kişi self-update'i kendi kapattıysa seçtiği şey için uyarılmaz
+    if [[ "${SELF_UPDATE_DISABLED:-false}" != "true" ]]; then
+      UPDATE_NOT_VERIFIED="${MSG_WARN_UPDATE_NOT_CHECKED:-$(say "Yeni sürüm olup olmadığı denetlenemedi. Kurulu sürümle devam edildi." "It could not be checked whether there is a new version. The installed one was used.")}"
+    fi
     export SELF_UPDATE_DISABLED="true"
     return 0
   fi
@@ -1318,7 +1394,7 @@ do_doctor() {
       ((warnings++)) || true
     fi
   else
-    printf '%b-%b %s\n' "${YELLOW}" "${NC}" "${MSG_DOCTOR_GPG_NOTFOUND:-GPG not installed (optional)}"
+    printf '%b-%b %s\n' "${YELLOW}" "${NC}" "${MSG_DOCTOR_GPG_NOTFOUND:-GPG not installed (needed for self-update)}"
   fi
 
   # 9. Lock file kontrolü (v6.5.0)
@@ -1379,6 +1455,9 @@ check_self_update() {
   if [[ "${BIGFIVE_REEXEC:-}" == "1" ]]; then return; fi
   if [[ "$DRY_RUN" == "true" ]]; then return; fi
 
+  # v6.5.2: Aşağıdaki her erken çıkışta bu uyarı kalır; yalnız denetim sonuna varınca silinir
+  UPDATE_NOT_VERIFIED="${MSG_WARN_UPDATE_NOT_CHECKED:-$(say "Yeni sürüm olup olmadığı denetlenemedi. Kurulu sürümle devam edildi." "It could not be checked whether there is a new version. The installed one was used.")}"
+
   local REMOTE_FILE
   REMOTE_FILE="$(safe_mktemp guncel_remote)" || return
   local TEMP_SHA256
@@ -1402,41 +1481,14 @@ check_self_update() {
   LOCAL_HASH=$(sha256sum "$0" | awk '{print $1}')
 
   if [[ "$REMOTE_HASH" != "$LOCAL_HASH" && -n "$REMOTE_HASH" ]]; then
+    # v6.5.2: Önce doğrula. İmza yok, yanlış ya da denetlenemiyorsa kurulum adımına gelinmez.
+    local verify_rc=0
+    verify_release "$REMOTE_FILE" "$REMOTE_HASH" "$TEMP_SHA256" "$TEMP_SHA256_SIG" || verify_rc=$?
+    if [[ $verify_rc -eq 1 ]]; then return 1; fi
+    if [[ $verify_rc -ne 0 ]]; then return 0; fi
+    UPDATE_NOT_VERIFIED=""
+
     printf '\n%s[!] Yeni sürüm mevcut!%s\n' "${YELLOW}" "${NC}"
-
-    # v6.2.0: GPG + SHA256 doğrulama (güvenlik iyileştirmesi)
-    if download_file "$GITHUB_SHA256_URL" "$TEMP_SHA256" 2> /dev/null; then
-      # GPG imza doğrulaması (v6.2.0)
-      if download_file "$GITHUB_SHA256_SIG_URL" "$TEMP_SHA256_SIG" 2> /dev/null; then
-        local gpg_result
-        verify_gpg_signature "$TEMP_SHA256" "$TEMP_SHA256_SIG"
-        gpg_result=$?
-        if [[ $gpg_result -eq 1 ]]; then
-          # GPG doğrulama başarısız - güncelleme iptal
-          echo "[$(date '+%F %T')] ERROR: GPG signature verification failed" >> "$LOG_FILE"
-          return 1
-        fi
-        # gpg_result=0 (verified) veya 2 (skipped) - devam et
-      else
-        print_warning "${MSG_WARN_GPG_SIG_MISSING:-SHA256SUMS.asc bulunamadı, GPG doğrulama atlanıyor.}"
-      fi
-
-      # SHA256 doğrulama (v3.6.0)
-      local EXPECTED
-      # v5.4.4 FIX: Sadece "guncel" dosyasını yakala (guncel.bash, guncel.8 değil)
-      EXPECTED=$(grep -E "  guncel$" "$TEMP_SHA256" 2> /dev/null | awk '{print $1}')
-      if [[ -n "$EXPECTED" && "$EXPECTED" != "$REMOTE_HASH" ]]; then
-        print_error_with_hint "${MSG_ERR_SHA256_FAIL:-SHA256 doğrulama başarısız! Güncelleme iptal edildi.}" \
-          "${MSG_HINT_SHA256_FAIL:-Dosya bozulmuş olabilir. Daha sonra tekrar deneyin veya manuel kurulum yapın.}" "E030"
-        echo "[$(date '+%F %T')] ERROR: SHA256 mismatch - Expected: $EXPECTED, Got: $REMOTE_HASH" >> "$LOG_FILE"
-        return 1
-      fi
-      if [[ -n "$EXPECTED" ]]; then
-        print_info "${MSG_INFO_SHA256_OK:-SHA256 doğrulama başarılı.}"
-      fi
-    else
-      print_warning "${MSG_WARN_SHA256_MISSING:-SHA256SUMS dosyası bulunamadı, doğrulama atlanıyor.}"
-    fi
 
     if [[ "${AUTO_MODE:-false}" == "true" ]]; then
       REPLY="e"
@@ -1476,6 +1528,8 @@ check_self_update() {
         exit 1
       fi
     fi
+  else
+    UPDATE_NOT_VERIFIED=""
   fi
   rm -f "$REMOTE_FILE" "$TEMP_SHA256"
 }

@@ -5,6 +5,27 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenecektir.
 Format [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) standardına,
 versiyon numaraları ise [Semantic Versioning](https://semver.org/spec/v2.0.0.html) standardına uygundur.
 
+## [6.5.2] - 2026-12-29 "Fluent Edition - India"
+### Önemli
+- **gpg kurulu olmayan makineler:** 6.5.1 ve önceki sürümler yeni sürümü görünce 2 koduyla kapanır ve kendini güncelleyemez. `gnupg` paketini kurup `guncel`i yeniden çalıştırın.
+
+### Güvenlik
+- **Self-update:** Yayın anahtarının parmak izi programın içinde. İmza yoksa, geçersizse, başka bir anahtarla atılmışsa ya da denetlenemiyorsa yeni sürüm kurulmaz. Önceki sürümler imza dosyası yoksa yalnız uyarıp kuruyordu; başka bir anahtarla imzalanmış sürümü de kabul ediyordu.
+- **Self-update:** Denetlenemediği için kurulmayan sürüm, her koşunun en sonunda ve günlükte büyük bir uyarıyla yazılır (sessiz ve JSON kipinde stderr'e).
+- **Self-update:** İmzası doğru ama daha eski bir sürüm kurulmaz.
+- **install.sh:** Aynı denetim; ayrıca indirilen her dosya (program, dil dosyaları, bash completion, man page) imzalı SHA256SUMS ile karşılaştırılır. İndirilen dosyalar için gpg yoksa kurulum durur.
+- **install.sh:** Logrotate ayarı artık indirilmiyor, installer'ın içinde.
+- **install.sh:** Borudan çalışınca (`curl ... | sudo bash`) hiçbir yerel dosyayı, dosyadan çalışınca yalnız kendi yanındakileri kullanır. Yerel dosyalar imza denetimi olmadan kurulur.
+
+### Düzeltmeler
+- gpg kurulu değilken programın 2 koduyla kapanması
+- Adresler: CalmKernelTR -> ahm3t0t
+
+### Eklenenler
+- **Testler:** 23 yeni BATS testi (`tests/verify.bats`): iyi, eksik, bozuk, başka anahtarlı imza; eski sürüm; gpg'siz makine
+
+---
+
 ## [6.5.1] - 2026-02-07 "Fluent Edition - India"
 ### Düzeltmeler
 - **Güvenlik:** chmod 777 yerine chown+chmod 755, trufflehog SHA pinleme, world-writable hook koruması
