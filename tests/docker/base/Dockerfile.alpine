@@ -1,9 +1,9 @@
 # BigFive Updater - Alpine Base Image
 # Pre-installed dependencies for faster testing
-FROM alpine:3.23
+FROM alpine:3.25
 
 LABEL maintainer="bigfive@calmkernel.tr"
-LABEL description="BigFive test base image - Alpine 3.20"
+LABEL description="BigFive test base image - Alpine 3.25"
 
 RUN apk add --no-cache \
     bash curl wget sudo gawk gnupg ca-certificates \

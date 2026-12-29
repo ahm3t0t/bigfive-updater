@@ -6,11 +6,11 @@ BigFive Updater'ı 5 farklı Linux dağıtımında test etmek için Docker conta
 
 | Distro | Paket Yöneticisi | Dockerfile |
 |--------|------------------|------------|
-| Ubuntu 24.04 | APT | Dockerfile.ubuntu |
-| Fedora 40 | DNF | Dockerfile.fedora |
+| Ubuntu 26.04 | APT | Dockerfile.ubuntu |
+| Fedora 45 | DNF | Dockerfile.fedora |
 | Arch Linux | Pacman | Dockerfile.arch |
 | openSUSE TW | Zypper | Dockerfile.opensuse |
-| Alpine 3.20 | APK | Dockerfile.alpine |
+| Alpine 3.25 | APK | Dockerfile.alpine |
 
 ## Kullanım
 

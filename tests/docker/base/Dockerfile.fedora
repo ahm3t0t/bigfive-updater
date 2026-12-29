@@ -1,9 +1,9 @@
 # BigFive Updater - Fedora Base Image
 # Pre-installed dependencies for faster testing
-FROM fedora:43
+FROM fedora:45
 
 LABEL maintainer="bigfive@calmkernel.tr"
-LABEL description="BigFive test base image - Fedora 40"
+LABEL description="BigFive test base image - Fedora 45"
 
 RUN dnf install -y \
     bash curl wget sudo gawk gnupg2 ca-certificates hostname procps-ng \

@@ -48,11 +48,11 @@ BigFive Updater - Docker Test Runner
 Usage: $0 [distro|all] [options]
 
 Distros:
-  ubuntu    Ubuntu 24.04 (APT)
-  fedora    Fedora 40 (DNF)
+  ubuntu    Ubuntu 26.04 (APT)
+  fedora    Fedora 45 (DNF)
   arch      Arch Linux (Pacman)
   opensuse  openSUSE Tumbleweed (Zypper)
-  alpine    Alpine 3.20 (APK)
+  alpine    Alpine 3.25 (APK)
   all       Test all distros
 
 Options:

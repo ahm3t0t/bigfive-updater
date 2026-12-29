@@ -14,13 +14,13 @@
 
 ## Desteklenen Dağıtımlar
 
-| Distro | Base Image | Paket Yöneticisi | CI Container |
-|--------|-----------|------------------|--------------|
-| Ubuntu 24.04 | `ubuntu:24.04` | APT | `ghcr.io/ahm3t0t/bigfive-base-ubuntu:latest` |
-| Fedora 40 | `fedora:40` | DNF | `ghcr.io/ahm3t0t/bigfive-base-fedora:latest` |
-| Arch Linux | `archlinux:latest` | Pacman | `ghcr.io/ahm3t0t/bigfive-base-arch:latest` |
-| openSUSE Leap 15.6 | `opensuse/leap:15.6` | Zypper | `ghcr.io/ahm3t0t/bigfive-base-opensuse:latest` |
-| Alpine 3.20 | `alpine:3.20` | APK | `ghcr.io/ahm3t0t/bigfive-base-alpine:latest` |
+| Distro | Base Image | Paket Yöneticisi |
+|--------|-----------|------------------|
+| Ubuntu 26.04 | `ubuntu:26.04` | APT |
+| Fedora 45 | `fedora:45` | DNF |
+| Arch Linux | `archlinux:latest` | Pacman |
+| openSUSE Leap 16.1 | `opensuse/leap:16.1` | Zypper |
+| Alpine 3.25 | `alpine:3.25` | APK |
 
 ---
 
@@ -28,7 +28,7 @@
 
 ### Ubuntu/Debian
 ```bash
-docker run --rm -v "$(pwd):/src" ubuntu:24.04 bash -c '
+docker run --rm -v "$(pwd):/src" ubuntu:26.04 bash -c '
   apt-get update && apt-get install -y curl bash sudo
   cp /src/guncel /usr/local/bin/guncel
   chmod +x /usr/local/bin/guncel
@@ -44,7 +44,7 @@ docker run --rm -v "$(pwd):/src" ubuntu:24.04 bash -c '
 
 ### Fedora
 ```bash
-docker run --rm -v "$(pwd):/src" fedora:40 bash -c '
+docker run --rm -v "$(pwd):/src" fedora:45 bash -c '
   dnf install -y curl bash sudo
   cp /src/guncel /usr/local/bin/guncel
   chmod +x /usr/local/bin/guncel
@@ -72,7 +72,7 @@ docker run --rm -v "$(pwd):/src" archlinux:latest bash -c '
 
 ### openSUSE
 ```bash
-docker run --rm -v "$(pwd):/src" opensuse/leap:15.6 bash -c '
+docker run --rm -v "$(pwd):/src" opensuse/leap:16.1 bash -c '
   zypper -n install curl bash sudo
   cp /src/guncel /usr/local/bin/guncel
   chmod +x /usr/local/bin/guncel
@@ -86,7 +86,7 @@ docker run --rm -v "$(pwd):/src" opensuse/leap:15.6 bash -c '
 
 ### Alpine
 ```bash
-docker run --rm -v "$(pwd):/src" alpine:3.20 sh -c '
+docker run --rm -v "$(pwd):/src" alpine:3.25 sh -c '
   apk add --no-cache bash curl sudo coreutils
   cp /src/guncel /usr/local/bin/guncel
   chmod +x /usr/local/bin/guncel
@@ -105,7 +105,7 @@ docker run --rm -v "$(pwd):/src" alpine:3.20 sh -c '
 Aşağıdaki komutları sırayla çalıştırarak tüm dağıtımları test et:
 
 ```bash
-DISTROS=("ubuntu:24.04" "fedora:40" "archlinux:latest" "opensuse/leap:15.6" "alpine:3.20")
+DISTROS=("ubuntu:26.04" "fedora:45" "archlinux:latest" "opensuse/leap:16.1" "alpine:3.25")
 INSTALL_CMD=("apt-get update && apt-get install -y curl bash sudo" \
              "dnf install -y curl bash sudo" \
              "pacman -Sy --noconfirm curl bash sudo" \
@@ -138,7 +138,7 @@ done
 Her distro'da kurulum scriptini test et:
 
 ```bash
-docker run --rm -v "$(pwd):/src" ubuntu:24.04 bash -c '
+docker run --rm -v "$(pwd):/src" ubuntu:26.04 bash -c '
   apt-get update && apt-get install -y curl bash sudo gpg
   bash /src/install.sh --local
   guncel --help
@@ -152,24 +152,7 @@ docker run --rm -v "$(pwd):/src" ubuntu:24.04 bash -c '
 
 ## Adım 4: CI Pipeline (GitHub Actions)
 
-CI'da `ci.yml` workflow'u otomatik olarak 5 distro test çalıştırır:
-
-```yaml
-strategy:
-  fail-fast: false
-  matrix:
-    include:
-      - distro: ubuntu
-        image: ghcr.io/ahm3t0t/bigfive-base-ubuntu:latest
-      - distro: fedora
-        image: ghcr.io/ahm3t0t/bigfive-base-fedora:latest
-      - distro: arch
-        image: ghcr.io/ahm3t0t/bigfive-base-arch:latest
-      - distro: opensuse
-        image: ghcr.io/ahm3t0t/bigfive-base-opensuse:latest
-      - distro: alpine
-        image: ghcr.io/ahm3t0t/bigfive-base-alpine:latest
-```
+CI'da `ci.yml` workflow'u, güncelleme almayı sürdüren sürümlerin resmî imajlarında (12 container) sınar; liste dosyadaki `matrix` bölümündedir. Bir sürümün desteği bitince listeden çıkarılır (https://endoflife.date).
 
 ---
 
@@ -212,10 +195,4 @@ CI, sadece `*.md`, `docs/`, `LICENSE` gibi dosyalar değiştiyse testleri atlar.
 
 ## Base Image Güncelleme
 
-Docker base image'ler `docker-base-images.yml` workflow'u ile güncellenir:
-
-```bash
-# tests/docker/base/ altındaki Dockerfile'lar değişince
-# otomatik olarak GHCR'a push edilir
-# Manuel tetikleme: Actions → Docker Base Images → Run workflow
-```
+Yerel sınamaların imajları `tests/docker/base/build-base-images.sh` ile kendi makinede kurulur. `docker-base-images.yml` yalnız Dockerfile'ların kurulabildiğini sınar, hiçbir yere yüklemez.

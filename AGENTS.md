@@ -196,7 +196,7 @@ bigfive-updater/
 
 | Workflow | Dosya | Tetikleyici | Açıklama |
 |----------|-------|-------------|----------|
-| **Docker Base** | `docker-base-images.yml` | tests/docker/base/ değişince | 5 distro base image build → GHCR push |
+| **Docker Base** | `docker-base-images.yml` | tests/docker/base/ değişince | 5 distro base image build (sınama; hiçbir yere yüklenmez) |
 
 ### CI Pipeline Detayları (ci.yml)
 
@@ -204,7 +204,7 @@ bigfive-updater/
 changes (path-filter)
   └── code changed?
        ├── YES → lint (ShellCheck + shfmt + bash -n + actionlint)
-       │         ├── multi-distro (5 container: ubuntu, fedora, arch, opensuse, alpine)
+       │         ├── multi-distro (12 container: desteklenen Ubuntu, Debian, Fedora, Arch, openSUSE, Alpine sürümleri)
        │         │   └── Her biri: setup → install → --help → --doctor → --history → --dry-run → --json → uninstall
        │         └── bats (BATS tests + kcov coverage → Codecov upload)
        └── NO  → "DOCS-ONLY CHANGE — CI SKIPPED"
@@ -384,7 +384,7 @@ MSG_INFO_YENI_MESAJ="English text"
 - CI'da `--help`, `--version`, `--doctor`, `--dry-run`, `--history`, `--json --dry-run` ile coverage
 
 ### Multi-Distro Test Matrisi
-5 container'da (Ubuntu 24.04, Fedora 40, Arch, openSUSE Leap 15.6, Alpine 3.20):
+12 container'da (Ubuntu 22.04, 24.04, 26.04; Debian 12, 13; Fedora 44, 45; Arch; openSUSE Leap 16.1, Tumbleweed; Alpine 3.22, 3.25):
 - `guncel --help`
 - `guncel --doctor`
 - `guncel --history`

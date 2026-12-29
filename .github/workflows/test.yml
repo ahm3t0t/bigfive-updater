@@ -40,7 +40,9 @@ jobs:
     name: Bash Syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check syntax
         run: bash -n guncel && bash -n install.sh && bash -n release.sh
 
@@ -48,7 +50,9 @@ jobs:
     name: BATS Unit Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install BATS
         run: |
           sudo apt-get update
@@ -65,11 +69,11 @@ jobs:
       matrix:
         include:
           - distro: ubuntu
-            image: ubuntu:24.04
+            image: ubuntu:26.04
             pkg_manager: apt
             install_deps: apt-get update && apt-get install -y curl wget gnupg ca-certificates
           - distro: fedora
-            image: fedora:40
+            image: fedora:45
             pkg_manager: dnf
             install_deps: dnf install -y curl wget gnupg2 ca-certificates
           - distro: arch
@@ -81,7 +85,7 @@ jobs:
             pkg_manager: zypper
             install_deps: zypper refresh && zypper install -y curl wget gpg2 ca-certificates gawk
           - distro: alpine
-            image: alpine:3.20
+            image: alpine:3.25
             pkg_manager: apk
             install_deps: apk update && apk add --no-cache bash curl wget gnupg ca-certificates coreutils gawk
 
@@ -89,7 +93,9 @@ jobs:
       image: ${{ matrix.image }}
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install dependencies
         run: ${{ matrix.install_deps }}

@@ -1,5 +1,5 @@
 # BigFive Updater - Fedora Test Container
-FROM fedora:40
+FROM fedora:45
 
 RUN dnf install -y \
     curl wget gnupg2 ca-certificates \
