@@ -2,7 +2,7 @@
 # Pre-installed dependencies for faster testing
 FROM alpine:3.23
 
-LABEL maintainer="meet@calmkernel.tr"
+LABEL maintainer="bigfive@calmkernel.tr"
 LABEL description="BigFive test base image - Alpine 3.20"
 
 RUN apk add --no-cache \

@@ -28,4 +28,4 @@ shellcheck -x guncel
 ## Communication / İletişim
 
 - Issues: [GitHub Issues](https://github.com/ahm3t0t/bigfive-updater/issues)
-- Email: meet@calmkernel.tr
+- Email: bigfive@calmkernel.tr

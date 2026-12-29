@@ -1,5 +1,5 @@
 % GUNCEL(8) BigFive Updater 6.5.2
-% Ahmet T. <meet@calmkernel.tr>
+% CalmKernel <bigfive@calmkernel.tr>
 % February 2026
 
 # NAME
@@ -254,10 +254,10 @@ Report bugs at: https://github.com/ahm3t0t/bigfive-updater/issues
 
 # COPYRIGHT
 
-Copyright (C) 2026 Ahmet T. Licensed under MIT License.
+Copyright (C) 2026 CalmKernel. Licensed under MIT License.
 
 # AUTHOR
 
-Written by Ahmet T. with contributions from Claude AI.
+Written by CalmKernel with contributions from Claude AI.
 
 Project homepage: https://github.com/ahm3t0t/bigfive-updater

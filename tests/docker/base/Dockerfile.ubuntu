@@ -2,7 +2,7 @@
 # Pre-installed dependencies for faster testing
 FROM ubuntu:24.04
 
-LABEL maintainer="meet@calmkernel.tr"
+LABEL maintainer="bigfive@calmkernel.tr"
 LABEL description="BigFive test base image - Ubuntu 24.04"
 
 ENV DEBIAN_FRONTEND=noninteractive

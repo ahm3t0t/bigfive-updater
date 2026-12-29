@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
-PROJECT_DIR="/home/tahmet/projects/bigfive-updater"
-LOG_DIR="/home/tahmet/Claude/temp"
+PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
+LOG_DIR="${LOG_DIR:-${TMPDIR:-/tmp}/bigfive-docker-tests}"
 mkdir -p "$LOG_DIR"
 
 RED='\033[0;31m'
