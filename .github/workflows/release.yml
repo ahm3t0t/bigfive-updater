@@ -33,11 +33,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Tag is signed, builds on main and matches the program
+      - name: Tag is signed by the maintainer, builds on main and matches the program
         id: check
         env:
-          GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          MAINTAINER_KEY: 089345B8E80FC79A2952FCB57B49791F19E32880
         run: |
           VER="$(sed -n 's/^VERSION="\(.*\)"$/\1/p' guncel)"
           if ! [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -58,10 +58,15 @@ jobs:
             echo "The tagged commit does not build on main" >&2
             exit 1
           fi
-          TAG_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha')"
-          VERIFIED="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${TAG_SHA}" --jq '.verification.verified')"
-          if [ "$VERIFIED" != "true" ]; then
-            echo "The tag has no valid signature" >&2
+          # Signed by the maintainer: primary key as on https://github.com/ahm3t0t.gpg
+          GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
+          curl -fsSL https://github.com/ahm3t0t.gpg | gpg --batch --quiet --import
+          # The checkout may have replaced the tag by its commit
+          git fetch -q --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          if ! git verify-tag --raw "$TAG" 2>&1 |
+            grep -qE "^\[GNUPG:\] VALIDSIG .* ${MAINTAINER_KEY}$"; then
+            echo "The tag is not signed by the maintainer" >&2
             exit 1
           fi
 
