@@ -52,7 +52,13 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           VER="${INPUT_VERSION#v}"
-          if ! printf '%s\n' "$VER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+          # Digits and dots only, so that no second line can reach GITHUB_ENV
+          case "$VER" in
+            *[!0-9.]* | *.*.*.* | .* | *. | *..*) ok=no ;;
+            *.*.*) ok=yes ;;
+            *) ok=no ;;
+          esac
+          if [ "$ok" != yes ]; then
             echo "Invalid version: expected X.Y.Z" >&2
             exit 1
           fi

@@ -43,7 +43,13 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           VER="${INPUT_VERSION#v}"
-          if ! printf '%s\n' "$VER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+          # Digits and dots only, so that no second line can reach GITHUB_ENV
+          case "$VER" in
+            *[!0-9.]* | *.*.*.* | .* | *. | *..*) ok=no ;;
+            *.*.*) ok=yes ;;
+            *) ok=no ;;
+          esac
+          if [ "$ok" != yes ]; then
             echo "Invalid version: expected X.Y.Z" >&2
             exit 1
           fi
@@ -103,7 +109,13 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           VER="${INPUT_VERSION#v}"
-          if ! printf '%s\n' "$VER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+          # Digits and dots only, so that no second line can reach GITHUB_ENV
+          case "$VER" in
+            *[!0-9.]* | *.*.*.* | .* | *. | *..*) ok=no ;;
+            *.*.*) ok=yes ;;
+            *) ok=no ;;
+          esac
+          if [ "$ok" != yes ]; then
             echo "Invalid version: expected X.Y.Z" >&2
             exit 1
           fi
@@ -115,6 +127,8 @@ jobs:
           sed -i "s/^pkgver=.*/pkgver=${VER}/" packaging/alpine/APKBUILD
           chown -R builder:builder packaging
           # A key for this run only; the repository on GitHub Pages is signed in alpine-repo.yml
+          # (abuild 3.18 uses ~/.config/abuild unless ~/.abuild exists)
+          install -d -o builder -g builder /home/builder/.abuild
           su builder -c "abuild-keygen -a -n"
           cp /home/builder/.abuild/*.rsa.pub /etc/apk/keys/
           # abuild 3.18 writes packages to ~/.local/share/abuild unless REPODEST is set
