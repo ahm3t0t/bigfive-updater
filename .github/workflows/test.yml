@@ -99,7 +99,18 @@ jobs:
           persist-credentials: false
 
       - name: Install dependencies
-        run: ${{ matrix.install_deps }}
+        env:
+          INSTALL_DEPS: ${{ matrix.install_deps }}
+        run: |
+          # Mirrors time out now and then, and the release waits for this job
+          for n in 1 2 3; do
+            if sh -c "$INSTALL_DEPS"; then
+              exit 0
+            fi
+            echo "Attempt $n failed"
+            sleep 20
+          done
+          exit 1
 
       - name: Test install.sh (local file)
         run: |
