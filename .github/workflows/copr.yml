@@ -32,6 +32,7 @@ jobs:
   copr-build:
     name: Build RPM for COPR
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     container:
@@ -83,6 +84,7 @@ jobs:
   upload:
     name: Upload to COPR
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: copr-build
     if: ${{ !inputs.dry_run }}
     permissions: {}

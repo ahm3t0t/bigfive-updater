@@ -30,6 +30,7 @@ jobs:
   recipe:
     name: Prepare recipe
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     container: archlinux:latest
@@ -88,6 +89,7 @@ jobs:
   push:
     name: Push to AUR
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: recipe
     if: ${{ !inputs.dry_run }}
     permissions: {}
