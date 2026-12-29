@@ -487,4 +487,4 @@ sudo ./guncel --only apk       # Alpine Linux
 For questions, open an issue or leave a comment on your PR.
 
 - **GitHub Issues:** [bigfive-updater/issues](https://github.com/ahm3t0t/bigfive-updater/issues)
-- **Email:** ahmet@tanrikulu.net
+- **Email:** bigfive@calmkernel.tr

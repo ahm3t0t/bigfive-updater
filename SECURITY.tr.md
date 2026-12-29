@@ -18,7 +18,7 @@ Bir güvenlik açığı keşfederseniz, lütfen **sorumlu** ve **gizli** bir şe
 
 ### Tercih Edilen Yöntemler:
 
-1. **Email:** meet@calmkernel.tr
+1. **Email:** bigfive@calmkernel.tr
 2. **GitHub Security Advisory:** [Güvenlik açığı bildir](https://github.com/ahm3t0t/bigfive-updater/security/advisories/new)
 3. **GitHub Issue (Herkese Açık):** Düzeltme tartışıldıktan sonra `security` etiketi kullanın
 
@@ -54,7 +54,7 @@ Düzeltme yayınlanmadan önce hassas detayları herkese açık paylaşmaktan ka
 curl -fsSL https://raw.githubusercontent.com/ahm3t0t/bigfive-updater/main/pubkey.asc | gpg --import
 
 # Anahtar parmak izini doğrula
-gpg --list-keys ahmet@tanrikulu.net
+gpg --list-keys A9B7CABC5BC1960878958003E5B757C69EFF27BF
 # Beklenen: A9B7 CABC 5BC1 9608 7895 8003 E5B7 57C6 9EFF 27BF
 ```
 
@@ -87,7 +87,6 @@ sha256sum -c SHA256SUMS --ignore-missing
 |---------|-------|
 | **Key ID** | `E5B757C69EFF27BF` |
 | **Parmak İzi** | `A9B7 CABC 5BC1 9608 7895 8003 E5B7 57C6 9EFF 27BF` |
-| **UID** | `Ahmet T. (bigfive-updater signing key) <ahmet@tanrikulu.net>` |
 | **Oluşturma** | 2026-01-28 |
 | **Algoritma** | RSA 4096 |
 

@@ -2,7 +2,7 @@
 # Pre-installed dependencies for faster testing
 FROM opensuse/leap:42.3
 
-LABEL maintainer="meet@calmkernel.tr"
+LABEL maintainer="bigfive@calmkernel.tr"
 LABEL description="BigFive test base image - openSUSE Leap 15.6"
 
 RUN zypper --non-interactive install \

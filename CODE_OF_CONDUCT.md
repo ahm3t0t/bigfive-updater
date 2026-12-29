@@ -9,6 +9,6 @@
 
 ## Quick Summary / Kısa Özet
 
-**EN:** We are committed to providing a welcoming and inclusive environment. Be respectful, constructive, and professional. Report issues to meet@calmkernel.tr.
+**EN:** We are committed to providing a welcoming and inclusive environment. Be respectful, constructive, and professional. Report issues to bigfive@calmkernel.tr.
 
-**TR:** Hoşgörülü ve kapsayıcı bir ortam sağlamaya kararlıyız. Saygılı, yapıcı ve profesyonel olun. Sorunları meet@calmkernel.tr adresine bildirin.
+**TR:** Hoşgörülü ve kapsayıcı bir ortam sağlamaya kararlıyız. Saygılı, yapıcı ve profesyonel olun. Sorunları bigfive@calmkernel.tr adresine bildirin.

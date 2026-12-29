@@ -2,7 +2,7 @@
 # Pre-installed dependencies for faster testing
 FROM fedora:43
 
-LABEL maintainer="meet@calmkernel.tr"
+LABEL maintainer="bigfive@calmkernel.tr"
 LABEL description="BigFive test base image - Fedora 40"
 
 RUN dnf install -y \

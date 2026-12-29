@@ -1,5 +1,5 @@
 % GUNCEL(8) BigFive Updater 6.5.2
-% Ahmet T. <meet@calmkernel.tr>
+% Ahmet T. <bigfive@calmkernel.tr>
 % February 2026
 
 # NAME

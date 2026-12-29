@@ -97,34 +97,34 @@ install -dm755 %{buildroot}%{_localstatedir}/log/%{name}
 %dir %{_localstatedir}/log/%{name}
 
 %changelog
-* Sat Feb 07 2026 Ahmet Kaan Sever <ahmet@calmkernel.net> - 6.5.1-1
+* Sat Feb 07 2026 Ahmet T <bigfive@calmkernel.tr> - 6.5.1-1
 - Audit fixes: security hardening, code quality, test coverage
 - Shell completions: --security-only, --jitter options
 - 20 new BATS tests (193 total), CI path-based filtering
 
-* Fri Feb 06 2026 Ahmet Kaan Sever <ahmet@calmkernel.net> - 6.5.0-1
+* Fri Feb 06 2026 Ahmet T <bigfive@calmkernel.tr> - 6.5.0-1
 - Multi-language i18n support (TR/EN), notification system enhancements
 - Codename: Fluent Edition India
 
-* Wed Feb 04 2026 Ahmet Kaan Sever <ahmet@calmkernel.net> - 6.4.0-1
+* Wed Feb 04 2026 Ahmet T <bigfive@calmkernel.tr> - 6.4.0-1
 - New features: --security-only, pre/post hooks, notifications
 - Codename: Fluent Edition Hotel
 
-* Wed Feb 04 2026 Ahmet Kaan Sever <ahmet@calmkernel.net> - 6.3.1-1
+* Wed Feb 04 2026 Ahmet T <bigfive@calmkernel.tr> - 6.3.1-1
 - Critical fix: systemd-detect-virt exit code issue
 
-* Wed Feb 04 2026 Ahmet Kaan Sever <ahmet@calmkernel.net> - 6.3.0-1
+* Wed Feb 04 2026 Ahmet T <bigfive@calmkernel.tr> - 6.3.0-1
 - New features: cron jitter, container detection
 - Codename: Fluent Edition Golf
 
-* Mon Feb 03 2026 Ahmet Kaan Sever <ahmet@calmkernel.net> - 6.2.0-1
+* Mon Feb 03 2026 Ahmet T <bigfive@calmkernel.tr> - 6.2.0-1
 - New feature: GPG signature verification for self-update
 - Codename: Fluent Edition Foxtrot
 
-* Sun Feb 02 2026 Ahmet Kaan Sever <ahmet@calmkernel.net> - 6.1.0-1
+* Sun Feb 02 2026 Ahmet T <bigfive@calmkernel.tr> - 6.1.0-1
 - New features: --doctor, --history commands
 - Codename: Fluent Edition Echo
 
-* Fri Jan 31 2026 Ahmet Kaan Sever <ahmet@calmkernel.net> - 6.0.0-1
+* Fri Jan 31 2026 Ahmet T <bigfive@calmkernel.tr> - 6.0.0-1
 - Initial Fedora/COPR package
 - Codename: Fluent Edition

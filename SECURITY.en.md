@@ -18,7 +18,7 @@ If you discover a security vulnerability, please report it **responsibly** and *
 
 ### Preferred Methods:
 
-1. **Email:** meet@calmkernel.tr
+1. **Email:** bigfive@calmkernel.tr
 2. **GitHub Security Advisory:** [Report a vulnerability](https://github.com/ahm3t0t/bigfive-updater/security/advisories/new)
 3. **GitHub Issue (Public):** Use `security` label only after fix is discussed
 
@@ -54,7 +54,7 @@ From **v4.1.0 onwards**, all releases are **cryptographically signed with GPG**.
 curl -fsSL https://raw.githubusercontent.com/ahm3t0t/bigfive-updater/main/pubkey.asc | gpg --import
 
 # Verify key fingerprint
-gpg --list-keys ahmet@tanrikulu.net
+gpg --list-keys A9B7CABC5BC1960878958003E5B757C69EFF27BF
 # Expected: A9B7 CABC 5BC1 9608 7895 8003 E5B7 57C6 9EFF 27BF
 ```
 
@@ -87,7 +87,6 @@ sha256sum -c SHA256SUMS --ignore-missing
 |----------|-------|
 | **Key ID** | `E5B757C69EFF27BF` |
 | **Fingerprint** | `A9B7 CABC 5BC1 9608 7895 8003 E5B7 57C6 9EFF 27BF` |
-| **UID** | `Ahmet T. (bigfive-updater signing key) <ahmet@tanrikulu.net>` |
 | **Created** | 2026-01-28 |
 | **Algorithm** | RSA 4096 |
 

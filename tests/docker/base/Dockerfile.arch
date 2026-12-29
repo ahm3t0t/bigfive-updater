@@ -2,7 +2,7 @@
 # Pre-installed dependencies for faster testing
 FROM archlinux:latest
 
-LABEL maintainer="meet@calmkernel.tr"
+LABEL maintainer="bigfive@calmkernel.tr"
 LABEL description="BigFive test base image - Arch Linux"
 
 RUN pacman -Syu --noconfirm \
