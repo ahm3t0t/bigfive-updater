@@ -184,7 +184,7 @@ jobs:
             gh release delete "$TAG" --yes
           fi
           # The tag may have been moved while this run was busy
-          if [ "$(gh api "repos/${GH_REPO}/commits/tags/${TAG}" --jq .sha)" != "$GITHUB_SHA" ]; then
+          if [ "$(gh api "repos/${GH_REPO}/commits/refs/tags/${TAG}" --jq .sha)" != "$GITHUB_SHA" ]; then
             echo "$TAG points to another commit now" >&2
             exit 1
           fi
