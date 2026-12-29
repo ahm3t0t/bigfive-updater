@@ -95,6 +95,8 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 The `install.sh` script performs GPG verification automatically during installation. From v6.5.2 on, the installation stops when gpg is not installed, when the signature is missing, or when it was made with any key other than the release key.
 
+This applies to files that `install.sh` downloads. When you run it from a file and there is a `guncel` beside it (for example in a cloned repository), it installs that local file as it is, without checking a signature. The command below runs from a pipe and never uses local files.
+
 ```bash
 # Full verified installation
 curl -fsSL https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/install.sh | sudo bash

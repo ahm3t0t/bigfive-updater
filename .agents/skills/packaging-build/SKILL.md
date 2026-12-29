@@ -58,8 +58,9 @@ Versiyon güncellerken:
 ```bash
 cd packaging/aur
 
-# 1. Versiyon değiştir
-sed -i "s/^pkgver=.*/pkgver=6.5.1/" PKGBUILD
+# 1. Versiyon değiştir (yeni sürüm programdan okunur)
+VERSION="$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' ../../guncel | head -n 1)"
+sed -i "s/^pkgver=.*/pkgver=${VERSION}/" PKGBUILD
 
 # 2. pkgrel sıfırla (yeni versiyon ise)
 sed -i "s/^pkgrel=.*/pkgrel=1/" PKGBUILD
@@ -121,7 +122,8 @@ docker run --rm -v "$(pwd):/src" alpine:latest sh -c '
 
 ```bash
 cd packaging/alpine
-sed -i "s/^pkgver=.*/pkgver=6.5.1/" APKBUILD
+VERSION="$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' ../../guncel | head -n 1)"
+sed -i "s/^pkgver=.*/pkgver=${VERSION}/" APKBUILD
 ```
 
 ### Alpine Repo
@@ -159,7 +161,7 @@ docker run --rm -v "$(pwd):/src" fedora:latest bash -c '
   cp /src/packaging/rpm/bigfive-updater.spec ~/rpmbuild/SPECS/
 
   # Kaynak tarball indir
-  VERSION="6.5.1"
+  VERSION="$(rpmspec -q --srpm --qf "%{version}" ~/rpmbuild/SPECS/bigfive-updater.spec)"  # sürüm spec dosyasından okunur
   cd ~/rpmbuild/SOURCES
   curl -sL "https://github.com/ahm3t0t/bigfive-updater/archive/v${VERSION}.tar.gz" \
     -o "bigfive-updater-${VERSION}.tar.gz"

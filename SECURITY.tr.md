@@ -95,6 +95,8 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 `install.sh` scripti kurulum sırasında GPG doğrulamasını otomatik yapar. v6.5.2'den itibaren gpg kurulu değilse, imza eksikse ya da yayın anahtarından başka bir anahtarla atılmışsa kurulum durur.
 
+Bu, `install.sh`in indirdiği dosyalar için geçerlidir. Script bir dosyadan çalıştırılır ve yanında bir `guncel` bulunursa (örneğin klonlanmış depoda), o yerel dosyayı imzasına bakmadan olduğu gibi kurar. Aşağıdaki komut borudan çalışır, yerel dosya kullanmaz.
+
 ```bash
 # Tam doğrulamalı kurulum
 curl -fsSL https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/install.sh | sudo bash
