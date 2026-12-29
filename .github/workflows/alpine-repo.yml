@@ -100,7 +100,7 @@ jobs:
 
           # Create APKINDEX
           cd repo/alpine/v3.20/main/x86_64
-          apk index -o APKINDEX.tar.gz *.apk
+          apk index --rewrite-arch x86_64 -o APKINDEX.tar.gz *.apk
 
           # Sign the index
           abuild-sign -k /home/builder/.abuild/bigfive@ahm3t0t.rsa APKINDEX.tar.gz
