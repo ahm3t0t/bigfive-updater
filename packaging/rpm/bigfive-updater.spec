@@ -1,3 +1,6 @@
+# guncel compares its own checksum with the signed release: rpmbuild must not rewrite its first line
+%global __brp_mangle_shebangs_exclude_from ^/usr/bin/guncel$
+
 Name:           bigfive-updater
 Version:        6.5.2
 Release:        1%{?dist}
