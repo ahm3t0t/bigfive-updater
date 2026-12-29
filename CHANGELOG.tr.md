@@ -5,7 +5,7 @@ Bu projedeki tüm önemli değişiklikler bu dosyada belgelenecektir.
 Format [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) standardına,
 versiyon numaraları ise [Semantic Versioning](https://semver.org/spec/v2.0.0.html) standardına uygundur.
 
-## [6.5.2] - YYYY-AA-GG "Fluent Edition - India"
+## [6.5.2] - 2026-12-29 "Fluent Edition - India"
 ### Önemli
 - **gpg kurulu olmayan makineler:** 6.5.1 yeni sürümü görünce 2 koduyla kapanır ve kendini güncelleyemez. `gnupg` paketini kurup `guncel`i yeniden çalıştırın.
 
