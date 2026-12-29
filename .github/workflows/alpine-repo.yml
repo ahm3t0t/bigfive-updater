@@ -67,6 +67,8 @@ jobs:
           cp /home/builder/.abuild/bigfive@ahm3t0t.rsa.pub /etc/apk/keys/
           # abuild config
           echo "PACKAGER_PRIVKEY=/home/builder/.abuild/bigfive@ahm3t0t.rsa" > /home/builder/.abuild/abuild.conf
+          # abuild 3.18 writes packages to ~/.local/share/abuild unless REPODEST is set
+          echo "REPODEST=/home/builder/packages" >> /home/builder/.abuild/abuild.conf
           chown -R builder:builder /home/builder/.abuild
           # Verify keys exist
           ls -la /home/builder/.abuild/
@@ -98,7 +100,7 @@ jobs:
 
           # Create APKINDEX
           cd repo/alpine/v3.20/main/x86_64
-          apk index -o APKINDEX.tar.gz *.apk
+          apk index --rewrite-arch x86_64 -o APKINDEX.tar.gz *.apk
 
           # Sign the index
           abuild-sign -k /home/builder/.abuild/bigfive@ahm3t0t.rsa APKINDEX.tar.gz
