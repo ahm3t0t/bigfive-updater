@@ -17,6 +17,7 @@ jobs:
   build-arch:
     name: Build Arch Package
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     container: archlinux:latest
@@ -79,6 +80,7 @@ jobs:
   build-alpine:
     name: Build Alpine Package
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     container: alpine:latest
