@@ -1,12 +1,12 @@
 # Maintainer: Ahmet T <ahm3t0t@users.noreply.github.com>
-# https://github.com/CalmKernelTR/bigfive-updater
+# https://github.com/ahm3t0t/bigfive-updater
 
 pkgname=bigfive-updater
-pkgver=6.5.1
+pkgver=6.5.2
 pkgrel=1
 pkgdesc="Multi-distro Linux system updater with security features"
 arch=('any')
-url="https://github.com/CalmKernelTR/bigfive-updater"
+url="https://github.com/ahm3t0t/bigfive-updater"
 license=('MIT')
 depends=('bash' 'curl')
 optdepends=(

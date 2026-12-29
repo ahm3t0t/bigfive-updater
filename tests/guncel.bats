@@ -477,12 +477,12 @@ get_script_version() {
 
 @test "Self-update uses releases URL not raw.githubusercontent.com" {
     # v5.4.6: CDN cache fix
-    grep -q 'GITHUB_RAW_URL="https://github.com/CalmKernelTR/bigfive-updater/releases' "$GUNCEL_SCRIPT"
+    grep -q 'GITHUB_RAW_URL="https://github.com/ahm3t0t/bigfive-updater/releases' "$GUNCEL_SCRIPT"
 }
 
 @test "SHA256 grep pattern matches exact guncel filename" {
-    # v5.4.5: Must use "  guncel$" pattern to avoid matching guncel.bash, guncel.8
-    grep -qE 'grep -E "\s+guncel\$"' "$GUNCEL_SCRIPT"
+    # v5.4.5: Must match "guncel" only, not guncel.bash or guncel.8 (v6.5.2: exact field match)
+    grep -qF '$2 == "guncel" { print $1; exit }' "$GUNCEL_SCRIPT"
 }
 
 # =============================================================================

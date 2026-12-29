@@ -1,6 +1,6 @@
 .\" Man page for guncel - BigFive Updater (Türkçe)
 .\" Generated from guncel.8.md
-.TH GUNCEL 8 "Şubat 2026" "BigFive Updater 6.5.1" "Sistem Yönetimi"
+.TH GUNCEL 8 "Şubat 2026" "BigFive Updater 6.5.2" "Sistem Yönetimi"
 .SH İSİM
 guncel \- evrensel Linux sistem güncelleyici (BigFive Edition)
 .SH KULLANIM
@@ -253,10 +253,10 @@ Güncellemeler tamamlandıktan sonra çalıştırılan scriptler.
 .BR snap (8),
 .BR fwupdmgr (1)
 .SH HATALAR
-Hataları şu adreste bildirin: https://github.com/CalmKernelTR/bigfive-updater/issues
+Hataları şu adreste bildirin: https://github.com/ahm3t0t/bigfive-updater/issues
 .SH TELİF HAKKI
 Telif Hakkı (C) 2026 Ahmet T. MIT Lisansı altında lisanslanmıştır.
 .SH YAZAR
 Ahmet T. tarafından Claude AI katkılarıyla yazılmıştır.
 .PP
-Proje ana sayfası: https://github.com/CalmKernelTR/bigfive-updater
+Proje ana sayfası: https://github.com/ahm3t0t/bigfive-updater
