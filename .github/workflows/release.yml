@@ -1,3 +1,7 @@
+# A signed tag vX.Y.Z starts everything:
+#   check -> draft (signed files) -> packages -> publish -> AUR, COPR, Alpine
+# The release stays a draft until every file is attached. A published release
+# cannot be changed any more. If a job fails: fix the cause, "Re-run failed jobs".
 name: Release
 
 on:
@@ -5,58 +9,176 @@ on:
     tags:
       - 'v*'
 
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  release:
+  check:
+    name: Check tag
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag is signed, on main and matches the program
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          VER="${TAG#v}"
+          if ! printf '%s\n' "$VER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Tag is not vX.Y.Z" >&2
+            exit 1
+          fi
+          if ! grep -qxF "VERSION=\"${VER}\"" guncel; then
+            echo "guncel has another version than the tag" >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "The tagged commit is not on main" >&2
+            exit 1
+          fi
+          TAG_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha')"
+          VERIFIED="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/${TAG_SHA}" --jq '.verification.verified')"
+          if [ "$VERIFIED" != "true" ]; then
+            echo "The tag has no valid signature" >&2
+            exit 1
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+  draft:
+    name: Signed draft
+    runs-on: ubuntu-latest
+    needs: check
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
-      
-      - name: Import GPG key
-        uses: crazy-max/ghaction-import-gpg@v7
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
-          passphrase: ${{ secrets.GPG_PASSPHRASE }}
-      
+          persist-credentials: false
+
       - name: Prepare release assets
         run: |
-          # Completion files ve man page'i root'a kopyala (release asset olarak)
-          cp completions/guncel.bash guncel.bash
-          cp completions/_guncel _guncel
-          cp completions/guncel.fish guncel.fish
-          cp docs/guncel.8 guncel.8
-          # Language files (v6.0.0+)
-          cp lang/tr.sh tr.sh
-          cp lang/en.sh en.sh
+          mkdir dist
+          cp guncel install.sh completions/guncel.bash completions/_guncel \
+            completions/guncel.fish docs/guncel.8 lang/tr.sh lang/en.sh dist/
 
-      - name: Create signed checksums
+      - name: Sign
         env:
-          GPG_TTY: ""
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |
-          # SHA256 checksums oluştur (completion, man page ve lang dahil)
+          GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --quiet --import
+          FPR="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
+          # Installed copies accept only the key whose fingerprint they carry
+          for f in guncel install.sh; do
+            if ! grep -qxF "RELEASE_KEY_FPR=\"${FPR}\"" "$f"; then
+              echo "$f does not carry the fingerprint of the signing key" >&2
+              exit 1
+            fi
+          done
+          cd dist
           sha256sum guncel install.sh guncel.bash _guncel guncel.fish guncel.8 tr.sh en.sh > SHA256SUMS
+          for f in SHA256SUMS guncel install.sh; do
+            gpg --batch --yes --armor --local-user "$FPR" --detach-sign "$f"
+            gpg --batch --verify "$f.asc" "$f"
+          done
 
-          # GPG ile imzala (batch mode for CI)
-          gpg --batch --yes --armor --detach-sign SHA256SUMS
-          gpg --batch --yes --armor --detach-sign guncel
-          gpg --batch --yes --armor --detach-sign install.sh
+      - name: Create draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --draft --verify-tag --generate-notes \
+              --title "BigFive Updater $TAG"
+          fi
 
-      - name: Create Release
-        uses: softprops/action-gh-release@v2
+  packages:
+    name: Packages
+    needs: [check, draft]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/packages.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+
+  publish:
+    name: Publish
+    runs-on: ubuntu-latest
+    needs: packages
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: "BigFive Updater ${{ github.ref_name }}"
-          generate_release_notes: true
-          files: |
-            guncel
-            guncel.asc
-            install.sh
-            install.sh.asc
-            guncel.bash
-            _guncel
-            guncel.fish
-            guncel.8
-            tr.sh
-            en.sh
-            SHA256SUMS
-            SHA256SUMS.asc
+          pattern: '*-package*'
+          path: packages/
+          merge-multiple: true
+
+      - name: Attach packages and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -la packages/
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "true" ]; then
+            echo "$TAG is published already"
+            exit 0
+          fi
+          gh release upload "$TAG" packages/* --clobber
+          gh release edit "$TAG" --draft=false --latest
+
+  aur:
+    name: AUR
+    needs: [check, publish]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/aur.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+    secrets:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+
+  copr:
+    name: COPR
+    needs: [check, publish]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/copr.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+    secrets:
+      COPR_LOGIN: ${{ secrets.COPR_LOGIN }}
+      COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
+
+  alpine:
+    name: Alpine
+    needs: [check, publish]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/alpine-repo.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+    secrets:
+      ALPINE_PRIVATE_KEY: ${{ secrets.ALPINE_PRIVATE_KEY }}

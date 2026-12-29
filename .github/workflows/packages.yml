@@ -1,29 +1,32 @@
+# Builds the Arch and Alpine packages of a tagged version as artifacts.
+# release.yml attaches them to the release.
 name: Build Packages
 
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to build (e.g., 6.0.2)'
+        description: 'Released version (e.g. 6.5.2)'
+        type: string
         required: true
 
-permissions:
-  contents: write
-
-env:
-  VERSION: ${{ github.event.release.tag_name || github.event.inputs.version }}
+permissions: {}
 
 jobs:
   build-arch:
     name: Build Arch Package
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     container: archlinux:latest
     steps:
       - name: Install dependencies
-        run: |
-          pacman -Syu --noconfirm base-devel git pacman-contrib
+        run: pacman -Syu --noconfirm base-devel git pacman-contrib
 
       - name: Create build user
         run: |
@@ -31,38 +34,55 @@ jobs:
           echo "builder ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Update PKGBUILD version
+      - name: Check version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          cd packaging/aur
-          VER=${VERSION#v}
-          sed -i "s/^pkgver=.*/pkgver=$VER/" PKGBUILD
-          # Update checksum
+          VER="${INPUT_VERSION#v}"
+          if ! printf '%s\n' "$VER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Invalid version: expected X.Y.Z" >&2
+            exit 1
+          fi
+          echo "VER=$VER" >> "$GITHUB_ENV"
+
+      - name: Set version and checksum
+        run: |
+          mkdir -p out
+          cp -r packaging/aur /home/builder/pkg
+          cd /home/builder/pkg
+          sed -i "s/^pkgver=.*/pkgver=${VER}/" PKGBUILD
           chown -R builder:builder .
           su builder -c "updpkgsums"
           su builder -c "makepkg --printsrcinfo > .SRCINFO"
+          grep -E '^(pkgver|sha256sums)=' PKGBUILD
+          grep -qE "^sha256sums=\('[0-9a-f]{64}'\)$" PKGBUILD
 
       - name: Build package
         run: |
-          cd packaging/aur
-          chown -R builder:builder .
+          cd /home/builder/pkg
           su builder -c "makepkg -sf --noconfirm"
+          cp ./*.pkg.tar.zst "$GITHUB_WORKSPACE/out/"
 
       - name: Upload Arch package
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: arch-package
-          path: packaging/aur/*.pkg.tar.zst
+          path: out/*.pkg.tar.zst
+          if-no-files-found: error
 
   build-alpine:
     name: Build Alpine Package
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     container: alpine:latest
     steps:
       - name: Install dependencies
-        run: |
-          apk add --no-cache alpine-sdk bash curl sudo
+        run: apk add --no-cache alpine-sdk bash curl sudo
 
       - name: Create build user
         run: |
@@ -74,62 +94,39 @@ jobs:
           chmod 755 /var/cache/distfiles
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Update APKBUILD version
+      - name: Check version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          cd packaging/alpine
-          VER=${VERSION#v}
-          sed -i "s/^pkgver=.*/pkgver=$VER/" APKBUILD
-
-      - name: Generate signing key
-        run: |
-          chown -R builder:builder .
-          su builder -c "abuild-keygen -a -n"
+          VER="${INPUT_VERSION#v}"
+          if ! printf '%s\n' "$VER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Invalid version: expected X.Y.Z" >&2
+            exit 1
+          fi
+          echo "VER=$VER" >> "$GITHUB_ENV"
 
       - name: Build package
         run: |
+          mkdir -p out
+          sed -i "s/^pkgver=.*/pkgver=${VER}/" packaging/alpine/APKBUILD
+          chown -R builder:builder packaging
+          # A key for this run only; the repository on GitHub Pages is signed in alpine-repo.yml
+          su builder -c "abuild-keygen -a -n"
+          cp /home/builder/.abuild/*.rsa.pub /etc/apk/keys/
+          # abuild 3.18 writes packages to ~/.local/share/abuild unless REPODEST is set
+          echo "REPODEST=/home/builder/packages" >> /home/builder/.abuild/abuild.conf
           cd packaging/alpine
-          chown -R builder:builder .
           su builder -c "abuild checksum"
           su builder -c "abuild -r"
-
-      - name: Collect packages
-        run: |
-          mkdir -p alpine-packages
-          cp /home/builder/packages/packaging/x86_64/*.apk alpine-packages/ || \
-          find /home/builder/packages -name "*.apk" -exec cp {} alpine-packages/ \;
+          cp /home/builder/packages/packaging/x86_64/*.apk "$GITHUB_WORKSPACE/out/"
 
       - name: Upload Alpine packages
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: alpine-packages
-          path: alpine-packages/*.apk
-
-  attach-to-release:
-    name: Attach to Release
-    runs-on: ubuntu-latest
-    needs: [build-arch, build-alpine]
-    if: github.event_name == 'release'
-    steps:
-      - name: Download Arch package
-        uses: actions/download-artifact@v8
-        with:
-          name: arch-package
-          path: packages/
-
-      - name: Download Alpine packages
-        uses: actions/download-artifact@v8
-        with:
-          name: alpine-packages
-          path: packages/
-
-      - name: List packages
-        run: ls -la packages/
-
-      - name: Upload to Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: packages/*
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          path: out/*.apk
+          if-no-files-found: error

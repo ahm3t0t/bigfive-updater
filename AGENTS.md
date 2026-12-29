@@ -186,11 +186,11 @@ bigfive-updater/
 
 | Workflow | Dosya | Tetikleyici | Açıklama |
 |----------|-------|-------------|----------|
-| **Release** | `release.yml` | tag push (`v*`) | GPG sign → SHA256SUMS → GitHub Release oluştur |
-| **Packages** | `packages.yml` | release published | Arch + Alpine paket build → release'e ekle |
-| **AUR Publish** | `aur.yml` | release published | PKGBUILD güncelle → AUR'a push |
-| **Alpine Repo** | `alpine-repo.yml` | release published | APK build → GitHub Pages'e deploy |
-| **COPR Build** | `copr.yml` | release published | SRPM build → Fedora COPR'a upload |
+| **Release** | `release.yml` | tag push (`v*`) | Etiket denetimi → imzalı taslak → paketler → yayım → AUR, COPR, Alpine (tek zincir) |
+| **Packages** | `packages.yml` | `release.yml` çağırır · elle | Arch + Alpine paket build (artifact) |
+| **AUR Publish** | `aur.yml` | `release.yml` çağırır · elle (`dry_run`) | `packaging/aur/PKGBUILD` → AUR'a push |
+| **Alpine Repo** | `alpine-repo.yml` | `release.yml` çağırır · elle (`dry_run`) | APK build, kurulum sınaması → GitHub Pages'e deploy |
+| **COPR Build** | `copr.yml` | `release.yml` çağırır · elle (`dry_run`) | SRPM build → Fedora COPR'a upload |
 
 ### Altyapı Workflow'ları
 
