@@ -1,13 +1,16 @@
 # A signed tag vX.Y.Z starts everything:
-#   check -> draft (signed files) -> packages -> publish -> AUR, COPR, Alpine
-# The release stays a draft until every file is attached. A published release
-# cannot be changed any more. If a job fails: fix the cause, "Re-run failed jobs".
+#   check -> sign -> publish -> AUR, COPR, Alpine
+# The release is a draft until every file is attached; a published release is
+# never changed. If a job fails: fix the cause, "Re-run failed jobs".
+#
+# Started by hand it only checks and signs, to see that the key works.
 name: Release
 
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions: {}
 
@@ -30,23 +33,29 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Tag is signed, on main and matches the program
+      - name: Tag is signed, builds on main and matches the program
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          VER="${TAG#v}"
+          VER="$(sed -n 's/^VERSION="\(.*\)"$/\1/p' guncel)"
           if ! [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Tag is not vX.Y.Z" >&2
+            echo "guncel has no version X.Y.Z" >&2
             exit 1
           fi
-          if ! grep -qxF "VERSION=\"${VER}\"" guncel; then
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" != push ]; then
+            exit 0
+          fi
+          if [ "$TAG" != "v$VER" ]; then
             echo "guncel has another version than the tag" >&2
             exit 1
           fi
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "The tagged commit is not on main" >&2
+          # On main, or built directly on its tip: main may follow after the release
+          if ! git merge-base --is-ancestor HEAD origin/main &&
+            ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "The tagged commit does not build on main" >&2
             exit 1
           fi
           TAG_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --jq '.object.sha')"
@@ -55,25 +64,31 @@ jobs:
             echo "The tag has no valid signature" >&2
             exit 1
           fi
-          echo "version=$VER" >> "$GITHUB_OUTPUT"
 
-  draft:
-    name: Signed draft
+  sign:
+    name: Sign files
     runs-on: ubuntu-latest
     needs: check
     permissions:
-      contents: write
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Prepare release assets
+      - name: Prepare release files
+        env:
+          VER: ${{ needs.check.outputs.version }}
         run: |
           mkdir dist
           cp guncel install.sh completions/guncel.bash completions/_guncel \
             completions/guncel.fish docs/guncel.8 lang/tr.sh lang/en.sh dist/
+          # The text of the release page: the section of this version, Turkish and English
+          for f in CHANGELOG.tr.md CHANGELOG.en.md; do
+            awk -v h="## [$VER]" 'index($0, h) == 1 { on = 1; next } /^## / { on = 0 } on' "$f"
+          done > notes.md
+          grep -q '[^[:space:]]' notes.md
 
       - name: Sign
         env:
@@ -81,7 +96,11 @@ jobs:
         run: |
           GNUPGHOME="$(mktemp -d)"
           export GNUPGHOME
-          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --quiet --import
+          # The key may be stored as armored text or as base64 of it
+          case "$GPG_PRIVATE_KEY" in
+            -----BEGIN*) printf '%s\n' "$GPG_PRIVATE_KEY" ;;
+            *) printf '%s' "$GPG_PRIVATE_KEY" | base64 -d ;;
+          esac | gpg --batch --quiet --import
           FPR="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
           # Installed copies accept only the key whose fingerprint they carry
           for f in guncel install.sh; do
@@ -97,54 +116,47 @@ jobs:
             gpg --batch --verify "$f.asc" "$f"
           done
 
-      - name: Create draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
-          else
-            gh release create "$TAG" dist/* --draft --verify-tag --generate-notes \
-              --title "BigFive Updater $TAG"
-          fi
-
-  packages:
-    name: Packages
-    needs: [check, draft]
-    permissions:
-      contents: read
-    uses: ./.github/workflows/packages.yml
-    with:
-      version: ${{ needs.check.outputs.version }}
+      - name: Upload signed files
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: |
+            dist/
+            notes.md
+          if-no-files-found: error
 
   publish:
     name: Publish
     runs-on: ubuntu-latest
-    needs: packages
+    needs: [check, sign]
+    if: github.event_name == 'push'
     permissions:
       contents: write
     steps:
-      - name: Download packages
+      - name: Download signed files
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '*-package*'
-          path: packages/
-          merge-multiple: true
+          name: release-files
 
-      - name: Attach packages and publish
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          ls -la packages/
-          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "true" ]; then
-            echo "$TAG is published already"
-            exit 0
-          fi
-          gh release upload "$TAG" packages/* --clobber
+          DRAFT="$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || true)"
+          case "$DRAFT" in
+            false)
+              echo "$TAG is published already, nothing is changed"
+              exit 0
+              ;;
+            true) gh release upload "$TAG" dist/* --clobber ;;
+            *)
+              gh release create "$TAG" dist/* --draft --verify-tag \
+                --title "BigFive Updater $TAG" --notes-file notes.md
+              ;;
+          esac
           gh release edit "$TAG" --draft=false --latest
 
   aur:

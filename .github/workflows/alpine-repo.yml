@@ -30,6 +30,8 @@ jobs:
   build:
     name: Build Alpine Repo
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     permissions:
       contents: read
     container: alpine:latest
@@ -52,6 +54,7 @@ jobs:
           persist-credentials: false
 
       - name: Check version
+        id: version
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
@@ -67,6 +70,7 @@ jobs:
             exit 1
           fi
           echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
 
       - name: Setup signing key
         env:
@@ -127,10 +131,13 @@ jobs:
           path: repo/
 
       - name: Install
+        env:
+          VER: ${{ needs.build.outputs.version }}
         run: |
           cp repo/bigfive@ahm3t0t.rsa.pub /etc/apk/keys/
-          apk add --repository "$PWD/repo/alpine/v3.20/main" bigfive-updater
-          guncel --version
+          apk add --repository "$PWD/repo/alpine/v3.20/main" "bigfive-updater=${VER}-r0"
+          guncel --help > /dev/null
+          grep -qxF "VERSION=\"${VER}\"" /usr/bin/guncel
 
   deploy:
     name: Deploy to GitHub Pages

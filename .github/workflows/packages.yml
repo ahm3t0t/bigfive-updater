@@ -1,13 +1,9 @@
-# Builds the Arch and Alpine packages of a tagged version as artifacts.
-# release.yml attaches them to the release.
+# Builds the Arch and Alpine packages of a tagged version, to see that the
+# recipes work. They are not attached to the release: users have AUR and the
+# Alpine repository.
 name: Build Packages
 
 on:
-  workflow_call:
-    inputs:
-      version:
-        type: string
-        required: true
   workflow_dispatch:
     inputs:
       version:

@@ -227,7 +227,6 @@ jobs:
         run: |
           # Run guncel with various flags through kcov
           kcov --include-path="$(pwd)/guncel" ./coverage ./guncel --help || true
-          kcov --include-path="$(pwd)/guncel" ./coverage ./guncel --version || true
           kcov --include-path="$(pwd)/guncel" ./coverage ./guncel --doctor || true
           kcov --include-path="$(pwd)/guncel" ./coverage ./guncel --dry-run || true
           kcov --include-path="$(pwd)/guncel" ./coverage ./guncel --history || true

@@ -186,8 +186,8 @@ bigfive-updater/
 
 | Workflow | Dosya | Tetikleyici | Açıklama |
 |----------|-------|-------------|----------|
-| **Release** | `release.yml` | tag push (`v*`) | Etiket denetimi → imzalı taslak → paketler → yayım → AUR, COPR, Alpine (tek zincir) |
-| **Packages** | `packages.yml` | `release.yml` çağırır · elle | Arch + Alpine paket build (artifact) |
+| **Release** | `release.yml` | tag push (`v*`) | Etiket denetimi → imza → yayım → AUR, COPR, Alpine (tek zincir); elle: yalnız denetim ve imza sınaması |
+| **Packages** | `packages.yml` | elle | Arch + Alpine paket tariflerinin sınaması (yayına eklenmez) |
 | **AUR Publish** | `aur.yml` | `release.yml` çağırır · elle (`dry_run`) | `packaging/aur/PKGBUILD` → AUR'a push |
 | **Alpine Repo** | `alpine-repo.yml` | `release.yml` çağırır · elle (`dry_run`) | APK build, kurulum sınaması → GitHub Pages'e deploy |
 | **COPR Build** | `copr.yml` | `release.yml` çağırır · elle (`dry_run`) | SRPM build → Fedora COPR'a upload |
@@ -381,7 +381,7 @@ MSG_INFO_YENI_MESAJ="English text"
 ### Coverage
 - **kcov** ile coverage toplama
 - **Codecov** entegrasyonu (`codecov.yml`)
-- CI'da `--help`, `--version`, `--doctor`, `--dry-run`, `--history`, `--json --dry-run` ile coverage
+- CI'da `--help`, `--doctor`, `--dry-run`, `--history`, `--json --dry-run` ile coverage
 
 ### Multi-Distro Test Matrisi
 12 container'da (Ubuntu 22.04, 24.04, 26.04; Debian 12, 13; Fedora 44, 45; Arch; openSUSE Leap 16.1, Tumbleweed; Alpine 3.22, 3.25):
