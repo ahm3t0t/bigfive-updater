@@ -67,6 +67,8 @@ jobs:
           cp /home/builder/.abuild/bigfive@ahm3t0t.rsa.pub /etc/apk/keys/
           # abuild config
           echo "PACKAGER_PRIVKEY=/home/builder/.abuild/bigfive@ahm3t0t.rsa" > /home/builder/.abuild/abuild.conf
+          # abuild 3.18 writes packages to ~/.local/share/abuild unless REPODEST is set
+          echo "REPODEST=/home/builder/packages" >> /home/builder/.abuild/abuild.conf
           chown -R builder:builder /home/builder/.abuild
           # Verify keys exist
           ls -la /home/builder/.abuild/
