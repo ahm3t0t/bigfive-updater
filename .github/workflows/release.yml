@@ -64,9 +64,18 @@ jobs:
           curl -fsSL https://github.com/ahm3t0t.gpg | gpg --batch --quiet --import
           # The checkout may have replaced the tag by its commit
           git fetch -q --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
-          if ! git verify-tag --raw "$TAG" 2>&1 |
-            grep -qE "^\[GNUPG:\] VALIDSIG .* ${MAINTAINER_KEY}$"; then
+          # verify-tag fails for a bad, expired or revoked signature
+          if ! SIG="$(git verify-tag --raw "$TAG" 2>&1)" ||
+            ! grep -q '^\[GNUPG:\] GOODSIG ' <<< "$SIG" ||
+            grep -qE '^\[GNUPG:\] (REVKEYSIG|EXPKEYSIG|EXPSIG|BADSIG|ERRSIG) ' <<< "$SIG" ||
+            ! grep -qE "^\[GNUPG:\] VALIDSIG .* ${MAINTAINER_KEY}$" <<< "$SIG"; then
             echo "The tag is not signed by the maintainer" >&2
+            exit 1
+          fi
+          # The signature belongs to this name and to the commit that is released
+          if [ "$(git cat-file tag "$TAG" | sed -n 's/^tag //p' | head -1)" != "$TAG" ] ||
+            [ "$(git rev-parse "refs/tags/${TAG}^{commit}")" != "$(git rev-parse HEAD)" ]; then
+            echo "The signed tag has another name or another commit" >&2
             exit 1
           fi
 
