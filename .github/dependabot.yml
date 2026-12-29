@@ -3,12 +3,17 @@
 
 version: 2
 updates:
-  # GitHub Actions dependencies
+  # GitHub Actions (pinned by commit; Dependabot moves the commit and the version comment)
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
     commit-message:
       prefix: "ci(deps)"
     labels:
@@ -16,11 +21,18 @@ updates:
       - "github-actions"
     open-pull-requests-limit: 5
 
-  # Docker dependencies (base images in tests)
+  # Images of the local tests
   - package-ecosystem: "docker"
-    directory: "/tests/docker/base"
+    directories:
+      - "/tests/docker"
+      - "/tests/docker/base"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      test-images:
+        patterns: ["*"]
     commit-message:
       prefix: "ci(docker)"
     labels:

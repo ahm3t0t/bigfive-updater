@@ -1,35 +1,43 @@
+# Builds the signed Alpine repository and publishes it on GitHub Pages.
 name: Alpine Repository
 
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      dry_run:
+        type: boolean
+        default: false
+    secrets:
+      ALPINE_PRIVATE_KEY:
+        required: true
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to build (e.g., 6.0.2)'
+        description: 'Released version (e.g. 6.5.2)'
+        type: string
         required: true
-        default: '6.5.1'
+      dry_run:
+        description: 'Build and check only, publish nothing'
+        type: boolean
+        default: true
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-env:
-  VERSION: ${{ github.event.release.tag_name || github.event.inputs.version }}
-
-# Note: VERSION should be like "6.0.2" or "v6.0.2" (v prefix is stripped automatically)
+permissions: {}
 
 jobs:
-  build-and-deploy:
-    name: Build and Deploy Alpine Repo
+  build:
+    name: Build Alpine Repo
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    permissions:
+      contents: read
     container: alpine:latest
-
     steps:
       - name: Install dependencies
-        run: |
-          apk add --no-cache alpine-sdk bash curl git sudo openssl
+        run: apk add --no-cache alpine-sdk bash curl git sudo openssl
 
       - name: Create build user
         run: |
@@ -41,90 +49,110 @@ jobs:
           chmod 755 /var/cache/distfiles
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Validate version
+      - name: Check version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          VER="${VERSION#v}"
-          echo "Version: $VER"
-          if ! echo "$VER" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "❌ Invalid version format: $VER"
-            echo "Expected format: X.Y.Z (e.g., 6.0.2)"
+          VER="${INPUT_VERSION#v}"
+          # Digits and dots only, so that no second line can reach GITHUB_ENV
+          case "$VER" in
+            *[!0-9.]* | *.*.*.* | .* | *. | *..*) ok=no ;;
+            *.*.*) ok=yes ;;
+            *) ok=no ;;
+          esac
+          if [ "$ok" != yes ]; then
+            echo "Invalid version: expected X.Y.Z" >&2
             exit 1
           fi
-          echo "✅ Version format OK"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
 
       - name: Setup signing key
+        env:
+          ALPINE_PRIVATE_KEY: ${{ secrets.ALPINE_PRIVATE_KEY }}
+          KEY: /home/builder/.abuild/bigfive@ahm3t0t.rsa
         run: |
           mkdir -p /home/builder/.abuild
-          # Private key
-          echo "${{ secrets.ALPINE_PRIVATE_KEY }}" > /home/builder/.abuild/bigfive@ahm3t0t.rsa
-          chmod 600 /home/builder/.abuild/bigfive@ahm3t0t.rsa
-          # Extract public key from private key
-          openssl rsa -in /home/builder/.abuild/bigfive@ahm3t0t.rsa -pubout -out /home/builder/.abuild/bigfive@ahm3t0t.rsa.pub
-          chmod 644 /home/builder/.abuild/bigfive@ahm3t0t.rsa.pub
-          # Install public key to system (so abuild trusts its own signatures)
-          cp /home/builder/.abuild/bigfive@ahm3t0t.rsa.pub /etc/apk/keys/
-          # abuild config
-          echo "PACKAGER_PRIVKEY=/home/builder/.abuild/bigfive@ahm3t0t.rsa" > /home/builder/.abuild/abuild.conf
-          # abuild 3.18 writes packages to ~/.local/share/abuild unless REPODEST is set
-          echo "REPODEST=/home/builder/packages" >> /home/builder/.abuild/abuild.conf
+          (umask 077 && printf '%s\n' "$ALPINE_PRIVATE_KEY" > "$KEY")
+          openssl rsa -in "$KEY" -pubout -out "$KEY.pub"
+          # The key that users have installed must be the one that signs
+          cmp "$KEY.pub" "packaging/alpine-repo/bigfive@ahm3t0t.rsa.pub"
+          cp "$KEY.pub" /etc/apk/keys/
+          {
+            echo "PACKAGER_PRIVKEY=$KEY"
+            # abuild 3.18 writes packages to ~/.local/share/abuild unless REPODEST is set
+            echo "REPODEST=/home/builder/packages"
+          } > /home/builder/.abuild/abuild.conf
           chown -R builder:builder /home/builder/.abuild
-          # Verify keys exist
-          ls -la /home/builder/.abuild/
-          ls -la /etc/apk/keys/
-
-      - name: Update APKBUILD version
-        run: |
-          cd packaging/alpine
-          VER=${VERSION#v}
-          sed -i "s/^pkgver=.*/pkgver=$VER/" APKBUILD
-          chown -R builder:builder .
 
       - name: Build packages
         run: |
+          sed -i "s/^pkgver=.*/pkgver=${VER}/" packaging/alpine/APKBUILD
+          chown -R builder:builder packaging
           cd packaging/alpine
           su builder -c "abuild checksum"
           su builder -c "abuild -r"
 
       - name: Prepare repo structure
         run: |
-          # Create repo directory structure
-          mkdir -p repo/alpine/v3.20/main/x86_64
-
-          # Copy packages
-          cp /home/builder/packages/packaging/x86_64/*.apk repo/alpine/v3.20/main/x86_64/
-
-          # Copy public key
+          # The path keeps "v3.20": installed systems have it in /etc/apk/repositories
+          DEST=repo/alpine/v3.20/main/x86_64
+          mkdir -p "$DEST"
+          cp /home/builder/packages/packaging/x86_64/*.apk "$DEST/"
           cp packaging/alpine-repo/bigfive@ahm3t0t.rsa.pub repo/
-
-          # Create APKINDEX
-          cd repo/alpine/v3.20/main/x86_64
-          apk index --rewrite-arch x86_64 -o APKINDEX.tar.gz *.apk
-
-          # Sign the index
+          cd "$DEST"
+          apk index --rewrite-arch x86_64 -o APKINDEX.tar.gz ./*.apk
           abuild-sign -k /home/builder/.abuild/bigfive@ahm3t0t.rsa APKINDEX.tar.gz
 
       - name: Upload repo artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: alpine-repo
+          path: repo/
+          if-no-files-found: error
+
+  # Without the signing key: what a user does, with the key that is published
+  try:
+    name: Install from the new repo
+    runs-on: ubuntu-latest
+    needs: build
+    permissions: {}
+    container: alpine:latest
+    steps:
+      - name: Download repo artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: alpine-repo
           path: repo/
 
+      - name: Install
+        env:
+          VER: ${{ needs.build.outputs.version }}
+        run: |
+          cp repo/bigfive@ahm3t0t.rsa.pub /etc/apk/keys/
+          apk add --repository "$PWD/repo/alpine/v3.20/main" "bigfive-updater=${VER}-r0"
+          guncel --help > /dev/null
+          grep -qxF "VERSION=\"${VER}\"" /usr/bin/guncel
+
   deploy:
     name: Deploy to GitHub Pages
     runs-on: ubuntu-latest
-    needs: build-and-deploy
+    needs: try
+    if: ${{ !inputs.dry_run }}
     permissions:
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
       - name: Download repo artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: alpine-repo
           path: repo/
@@ -169,19 +197,19 @@ jobs:
                   <li><code>bigfive-updater-fish-completion</code></li>
               </ul>
 
-              <p><a href="https://github.com/CalmKernelTR/bigfive-updater">GitHub</a></p>
+              <p><a href="https://github.com/ahm3t0t/bigfive-updater">GitHub</a></p>
           </body>
           </html>
           EOF
 
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: repo/
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

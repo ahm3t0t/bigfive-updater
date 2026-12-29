@@ -326,10 +326,10 @@ sudo ./guncel --dry-run
 
 ```bash
 # Ubuntu test
-docker run --rm -v "$(pwd):/app" ubuntu:24.04 bash -c "apt-get update && apt-get install -y curl && bash /app/install.sh && guncel --help"
+docker run --rm -v "$(pwd):/app" ubuntu:26.04 bash -c "apt-get update && apt-get install -y curl && bash /app/install.sh && guncel --help"
 
 # Fedora test
-docker run --rm -v "$(pwd):/app" fedora:40 bash -c "dnf install -y curl && bash /app/install.sh && guncel --help"
+docker run --rm -v "$(pwd):/app" fedora:45 bash -c "dnf install -y curl && bash /app/install.sh && guncel --help"
 
 # Arch test
 docker run --rm -v "$(pwd):/app" archlinux:latest bash -c "pacman -Sy --noconfirm curl && bash /app/install.sh && guncel --help"
@@ -338,7 +338,7 @@ docker run --rm -v "$(pwd):/app" archlinux:latest bash -c "pacman -Sy --noconfir
 docker run --rm -v "$(pwd):/app" opensuse/tumbleweed:latest bash -c "zypper install -y curl gawk && bash /app/install.sh && guncel --help"
 
 # Alpine test
-docker run --rm -v "$(pwd):/app" alpine:3.20 sh -c "apk add bash curl && bash /app/install.sh && guncel --help"
+docker run --rm -v "$(pwd):/app" alpine:3.25 sh -c "apk add bash curl && bash /app/install.sh && guncel --help"
 ```
 
 ### Test Durumu

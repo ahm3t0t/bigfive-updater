@@ -14,22 +14,21 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_OWNER: ahm3t0t
-
 jobs:
   # ==================== Path Detection ====================
   changes:
     name: Detect Changes
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: dorny/paths-filter@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
           filters: |
@@ -39,7 +38,9 @@ jobs:
               - 'release.sh'
               - 'lang/**'
               - 'tests/**'
-              - '.github/workflows/ci.yml'
+              - '.github/workflows/**'
+              - 'packaging/**'
+              - 'completions/**'
               - 'Makefile'
 
   # ==================== Lint ====================
@@ -50,14 +51,14 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: actionlint (YAML lint)
-        uses: reviewdog/action-actionlint@v1
-        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          reporter: github-pr-check
-          fail_level: none
+          persist-credentials: false
+
+      - name: actionlint (workflow lint)
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo \
+            rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
 
       - name: Install tools
         run: |
@@ -81,45 +82,52 @@ jobs:
 
   # ==================== Multi-Distro Matrix Test ====================
   multi-distro:
-    name: ${{ matrix.distro }} (${{ matrix.pkg_manager }})
+    name: ${{ matrix.image }} (${{ matrix.pkg_manager }})
     runs-on: ubuntu-latest
     needs: [changes, lint]
     if: needs.changes.outputs.code == 'true'
     timeout-minutes: 15
-    environment: production
-
-    permissions:
-      contents: read
-      packages: read
 
     strategy:
       fail-fast: false
       matrix:
+        # Only releases that still get updates (https://endoflife.date, read 2026-12-29)
         include:
-          - distro: ubuntu
+          - image: ubuntu:22.04
             pkg_manager: APT
-            image: ubuntu:24.04
-            ghcr_image: ghcr.io/ahm3t0t/bigfive-base-ubuntu:latest
             setup: apt-get update && apt-get install -y curl wget sudo gawk ca-certificates
-          - distro: fedora
+          - image: ubuntu:24.04
+            pkg_manager: APT
+            setup: apt-get update && apt-get install -y curl wget sudo gawk ca-certificates
+          - image: ubuntu:26.04
+            pkg_manager: APT
+            setup: apt-get update && apt-get install -y curl wget sudo gawk ca-certificates
+          - image: debian:12
+            pkg_manager: APT
+            setup: apt-get update && apt-get install -y curl wget sudo gawk ca-certificates
+          - image: debian:13
+            pkg_manager: APT
+            setup: apt-get update && apt-get install -y curl wget sudo gawk ca-certificates
+          - image: fedora:44
             pkg_manager: DNF
-            image: fedora:40
-            ghcr_image: ghcr.io/ahm3t0t/bigfive-base-fedora:latest
             setup: dnf install -y curl wget sudo gawk ca-certificates hostname
-          - distro: arch
+          - image: fedora:45
+            pkg_manager: DNF
+            setup: dnf install -y curl wget sudo gawk ca-certificates hostname
+          - image: archlinux:latest
             pkg_manager: Pacman
-            image: archlinux:latest
-            ghcr_image: ghcr.io/ahm3t0t/bigfive-base-arch:latest
-            setup: pacman -Sy --noconfirm curl wget sudo gawk ca-certificates
-          - distro: opensuse
+            setup: pacman -Syu --noconfirm curl wget sudo gawk ca-certificates
+          - image: opensuse/leap:16.1
             pkg_manager: Zypper
-            image: opensuse/leap:15.6
-            ghcr_image: ghcr.io/ahm3t0t/bigfive-base-opensuse:latest
             setup: zypper --non-interactive install curl wget sudo gawk ca-certificates hostname tar gzip
-          - distro: alpine
+          - image: opensuse/tumbleweed:latest
+            pkg_manager: Zypper
+            setup: zypper --non-interactive install curl wget sudo gawk ca-certificates hostname tar gzip
+          - image: alpine:3.22
             pkg_manager: APK
-            image: alpine:3.20
-            ghcr_image: ghcr.io/ahm3t0t/bigfive-base-alpine:latest
+            setup: apk add --no-cache curl wget sudo gawk ca-certificates bash
+          - image: alpine:3.25
+            pkg_manager: APK
             setup: apk add --no-cache curl wget sudo gawk ca-certificates bash
 
     container:
@@ -131,7 +139,9 @@ jobs:
         run: ${{ matrix.setup }}
 
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Create directories
         run: |
@@ -169,7 +179,7 @@ jobs:
 
       - name: Summary
         env:
-          DISTRO: ${{ matrix.distro }}
+          DISTRO: ${{ matrix.image }}
           PKG_MGR: ${{ matrix.pkg_manager }}
         run: |
           echo "========================================"
@@ -185,7 +195,9 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install BATS
         run: |
@@ -197,11 +209,14 @@ jobs:
           # Install build dependencies
           sudo apt-get install -y cmake libcurl4-openssl-dev libdw-dev binutils-dev zlib1g-dev
           # Clone and build kcov
-          git clone --depth 1 https://github.com/SimonKagstrom/kcov.git /tmp/kcov
+          git init -q /tmp/kcov
           cd /tmp/kcov
+          # v44
+          git fetch -q --depth 1 https://github.com/SimonKagstrom/kcov.git d58aaa2e4d1e7448a138fb86504f21001d9294f6
+          git checkout -q FETCH_HEAD
           mkdir build && cd build
           cmake ..
-          make -j$(nproc)
+          make -j"$(nproc)"
           sudo make install
           kcov --version
 
@@ -211,12 +226,11 @@ jobs:
       - name: Generate coverage for guncel
         run: |
           # Run guncel with various flags through kcov
-          kcov --include-path=$(pwd)/guncel ./coverage ./guncel --help || true
-          kcov --include-path=$(pwd)/guncel ./coverage ./guncel --version || true
-          kcov --include-path=$(pwd)/guncel ./coverage ./guncel --doctor || true
-          kcov --include-path=$(pwd)/guncel ./coverage ./guncel --dry-run || true
-          kcov --include-path=$(pwd)/guncel ./coverage ./guncel --history || true
-          kcov --include-path=$(pwd)/guncel ./coverage ./guncel --json --dry-run || true
+          kcov --include-path="$(pwd)/guncel" ./coverage ./guncel --help || true
+          kcov --include-path="$(pwd)/guncel" ./coverage ./guncel --doctor || true
+          kcov --include-path="$(pwd)/guncel" ./coverage ./guncel --dry-run || true
+          kcov --include-path="$(pwd)/guncel" ./coverage ./guncel --history || true
+          kcov --include-path="$(pwd)/guncel" ./coverage ./guncel --json --dry-run || true
 
       - name: Debug coverage output
         run: |
@@ -226,7 +240,7 @@ jobs:
           grep -h "line-rate" ./coverage/*/cobertura.xml 2>/dev/null | head -5 || echo "No coverage data"
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           directory: ./coverage
@@ -275,6 +289,6 @@ jobs:
           echo "========================================"
           echo ""
           echo "  - Lint: ${LINT_RESULT}"
-          echo "  - Multi-distro (5 distros): ${DISTRO_RESULT}"
+          echo "  - Multi-distro: ${DISTRO_RESULT}"
           echo "  - BATS: ${BATS_RESULT}"
           echo "========================================"

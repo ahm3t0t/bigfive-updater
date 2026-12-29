@@ -1,46 +1,44 @@
 name: Docker Base Images
 
+# Builds the base images for the local tests, so that a broken Dockerfile is
+# noticed. Nothing is pushed: tests/docker/base/build-base-images.sh builds
+# them on the machine that needs them.
+
 on:
   push:
     paths:
       - 'tests/docker/base/Dockerfile.*'
+      - '.github/workflows/docker-base-images.yml'
     branches:
       - main
-  workflow_dispatch:  # Manuel tetikleme
+  pull_request:
+    paths:
+      - 'tests/docker/base/Dockerfile.*'
+      - '.github/workflows/docker-base-images.yml'
+  workflow_dispatch:
 
-env:
-  REGISTRY: ghcr.io
-  # Note: Image owner must be lowercase for Docker registry
-  IMAGE_OWNER: ahm3t0t
+permissions:
+  contents: read
 
 jobs:
-  build-and-push:
+  build:
+    name: Build ${{ matrix.distro }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
     strategy:
+      fail-fast: false
       matrix:
         distro: [alpine, ubuntu, fedora, arch, opensuse]
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Log in to Container Registry
-        uses: docker/login-action@v3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
-      - name: Build and push ${{ matrix.distro }}
-        uses: docker/build-push-action@v6
-        with:
-          context: tests/docker/base
-          file: tests/docker/base/Dockerfile.${{ matrix.distro }}
-          push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/bigfive-base-${{ matrix.distro }}:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/bigfive-base-${{ matrix.distro }}:${{ github.sha }}
+      - name: Build
+        env:
+          DISTRO: ${{ matrix.distro }}
+        run: |
+          docker build -t "bigfive-base-${DISTRO}" \
+            -f "tests/docker/base/Dockerfile.${DISTRO}" tests/docker/base
+          docker run --rm "bigfive-base-${DISTRO}" bash --version

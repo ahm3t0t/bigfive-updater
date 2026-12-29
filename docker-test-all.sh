@@ -17,11 +17,11 @@ fail() { echo -e "${RED}[FAIL]${NC} $*"; }
 warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 
 declare -A IMAGES=(
-    [ubuntu]="ubuntu:24.04"
-    [fedora]="fedora:40"
+    [ubuntu]="ubuntu:26.04"
+    [fedora]="fedora:45"
     [arch]="archlinux:latest"
-    [opensuse]="opensuse/leap:15.6"
-    [alpine]="alpine:3.20"
+    [opensuse]="opensuse/leap:16.1"
+    [alpine]="alpine:3.25"
 )
 
 declare -A INSTALL_CMDS=(

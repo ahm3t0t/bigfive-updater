@@ -1,62 +1,225 @@
+# A signed tag vX.Y.Z starts everything:
+#   check -> tests -> sign -> publish -> AUR, COPR, Alpine
+# The release is a draft until every file is attached; a published release is
+# never changed. If a job fails: fix the cause, "Re-run failed jobs".
+#
+# Started by hand it only checks and signs, to see that the key works.
 name: Release
 
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  release:
+  check:
+    name: Check tag
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag is signed by the maintainer, builds on main and matches the program
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+          MAINTAINER_KEY: 089345B8E80FC79A2952FCB57B49791F19E32880
+        run: |
+          VER="$(sed -n 's/^VERSION="\(.*\)"$/\1/p' guncel)"
+          if ! [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "guncel has no version X.Y.Z" >&2
+            exit 1
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" != push ]; then
+            exit 0
+          fi
+          if [ "$TAG" != "v$VER" ]; then
+            echo "guncel has another version than the tag" >&2
+            exit 1
+          fi
+          # On main, or built directly on its tip: main may follow after the release
+          if ! git merge-base --is-ancestor HEAD origin/main &&
+            ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "The tagged commit does not build on main" >&2
+            exit 1
+          fi
+          # Signed by the maintainer: primary key as on https://github.com/ahm3t0t.gpg
+          GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
+          curl -fsSL https://github.com/ahm3t0t.gpg | gpg --batch --quiet --import
+          # The checkout may have replaced the tag by its commit
+          git fetch -q --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          # verify-tag fails for a bad, expired or revoked signature
+          if ! SIG="$(git verify-tag --raw "$TAG" 2>&1)" ||
+            ! grep -q '^\[GNUPG:\] GOODSIG ' <<< "$SIG" ||
+            grep -qE '^\[GNUPG:\] (REVKEYSIG|EXPKEYSIG|EXPSIG|BADSIG|ERRSIG) ' <<< "$SIG" ||
+            ! grep -qE "^\[GNUPG:\] VALIDSIG .* ${MAINTAINER_KEY}$" <<< "$SIG"; then
+            echo "The tag is not signed by the maintainer" >&2
+            exit 1
+          fi
+          # The signature belongs to this name and to the commit that is released
+          if [ "$(git cat-file tag "$TAG" | sed -n 's/^tag //p' | head -1)" != "$TAG" ] ||
+            [ "$(git rev-parse "refs/tags/${TAG}^{commit}")" != "$(git rev-parse HEAD)" ]; then
+            echo "The signed tag has another name or another commit" >&2
+            exit 1
+          fi
+
+  # The tag may come before main, so the tests run here too
+  tests:
+    name: Tests
+    needs: check
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test.yml
+
+  sign:
+    name: Sign files
+    runs-on: ubuntu-latest
+    needs: [check, tests]
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare release files
+        env:
+          VER: ${{ needs.check.outputs.version }}
+        run: |
+          mkdir dist
+          cp guncel install.sh completions/guncel.bash completions/_guncel \
+            completions/guncel.fish docs/guncel.8 lang/tr.sh lang/en.sh dist/
+          # The text of the release page: the section of this version, Turkish and English
+          for f in CHANGELOG.tr.md CHANGELOG.en.md; do
+            awk -v h="## [$VER]" 'index($0, h) == 1 { on = 1; next } /^## / { on = 0 } on' "$f"
+          done > notes.md
+          grep -q '[^[:space:]]' notes.md
+
+      - name: Sign
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
+          # The key may be stored as armored text or as base64 of it
+          case "$GPG_PRIVATE_KEY" in
+            -----BEGIN*) printf '%s\n' "$GPG_PRIVATE_KEY" ;;
+            *) printf '%s' "$GPG_PRIVATE_KEY" | base64 -d ;;
+          esac | gpg --batch --quiet --import
+          FPR="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
+          # Installed copies accept only the key whose fingerprint they carry
+          for f in guncel install.sh; do
+            if ! grep -qxF "RELEASE_KEY_FPR=\"${FPR}\"" "$f"; then
+              echo "$f does not carry the fingerprint of the signing key" >&2
+              exit 1
+            fi
+          done
+          cd dist
+          sha256sum guncel install.sh guncel.bash _guncel guncel.fish guncel.8 tr.sh en.sh > SHA256SUMS
+          for f in SHA256SUMS guncel install.sh; do
+            gpg --batch --yes --armor --local-user "$FPR" --detach-sign "$f"
+            gpg --batch --verify "$f.asc" "$f"
+          done
+
+      - name: Upload signed files
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: |
+            dist/
+            notes.md
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish
+    runs-on: ubuntu-latest
+    needs: [check, sign]
+    if: github.event_name == 'push'
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
-      
-      - name: Import GPG key
-        uses: crazy-max/ghaction-import-gpg@v7
+      - name: Download signed files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
-          passphrase: ${{ secrets.GPG_PASSPHRASE }}
-      
-      - name: Prepare release assets
-        run: |
-          # Completion files ve man page'i root'a kopyala (release asset olarak)
-          cp completions/guncel.bash guncel.bash
-          cp completions/_guncel _guncel
-          cp completions/guncel.fish guncel.fish
-          cp docs/guncel.8 guncel.8
-          # Language files (v6.0.0+)
-          cp lang/tr.sh tr.sh
-          cp lang/en.sh en.sh
+          name: release-files
 
-      - name: Create signed checksums
+      - name: Publish
         env:
-          GPG_TTY: ""
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
         run: |
-          # SHA256 checksums oluştur (completion, man page ve lang dahil)
-          sha256sum guncel install.sh guncel.bash _guncel guncel.fish guncel.8 tr.sh en.sh > SHA256SUMS
+          # An error here stops the job; "no release yet" is an empty answer
+          DRAFT="$(gh api --paginate "repos/${GH_REPO}/releases" \
+            --jq ".[] | select(.tag_name == \"${TAG}\") | .draft")"
+          if [ "$DRAFT" = false ]; then
+            echo "$TAG is published already, nothing is changed"
+            exit 0
+          fi
+          if [ -n "$DRAFT" ]; then
+            # Left over from a run that failed; the tag stays
+            gh release delete "$TAG" --yes
+          fi
+          # The tag may have been moved while this run was busy
+          if [ "$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "$TAG points to another commit now" >&2
+            exit 1
+          fi
+          gh release create "$TAG" dist/* --draft --verify-tag \
+            --title "BigFive Updater $TAG" --notes-file notes.md
+          gh release edit "$TAG" --draft=false --latest
 
-          # GPG ile imzala (batch mode for CI)
-          gpg --batch --yes --armor --detach-sign SHA256SUMS
-          gpg --batch --yes --armor --detach-sign guncel
-          gpg --batch --yes --armor --detach-sign install.sh
+  aur:
+    name: AUR
+    needs: [check, publish]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/aur.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+    secrets:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
 
-      - name: Create Release
-        uses: softprops/action-gh-release@v2
-        with:
-          name: "BigFive Updater ${{ github.ref_name }}"
-          generate_release_notes: true
-          files: |
-            guncel
-            guncel.asc
-            install.sh
-            install.sh.asc
-            guncel.bash
-            _guncel
-            guncel.fish
-            guncel.8
-            tr.sh
-            en.sh
-            SHA256SUMS
-            SHA256SUMS.asc
+  copr:
+    name: COPR
+    needs: [check, publish]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/copr.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+    secrets:
+      COPR_LOGIN: ${{ secrets.COPR_LOGIN }}
+      COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
+
+  alpine:
+    name: Alpine
+    needs: [check, publish]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/alpine-repo.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+    secrets:
+      ALPINE_PRIVATE_KEY: ${{ secrets.ALPINE_PRIVATE_KEY }}
