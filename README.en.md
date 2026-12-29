@@ -44,7 +44,7 @@ BigFive Updater detects your Linux distribution, selects the correct package man
 ### Universal (All Distros)
 
 ```bash
-curl -fsSL https://github.com/CalmKernelTR/bigfive-updater/releases/latest/download/install.sh | sudo bash
+curl -fsSL https://github.com/ahm3t0t/bigfive-updater/releases/latest/download/install.sh | sudo bash
 ```
 
 The install script detects your distro and places everything in the right locations. It installs:
@@ -87,7 +87,7 @@ dnf install bigfive-updater
 ### Manual Installation
 
 ```bash
-git clone https://github.com/CalmKernelTR/bigfive-updater.git
+git clone https://github.com/ahm3t0t/bigfive-updater.git
 cd bigfive-updater
 sudo bash install.sh
 ```

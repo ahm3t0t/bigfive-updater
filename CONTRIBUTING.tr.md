@@ -30,7 +30,7 @@ Katkıda bulunmayı düşündüğün için teşekkürler!
 ## Geliştirme Ortamı
 
 ```bash
-git clone git@github.com:CalmKernelTR/bigfive-updater.git
+git clone git@github.com:ahm3t0t/bigfive-updater.git
 cd bigfive-updater
 chmod +x guncel install.sh release.sh
 ./guncel --help
@@ -352,7 +352,7 @@ docker run --rm -v "$(pwd):/app" alpine:3.20 sh -c "apk add bash curl && bash /a
 ### Code Coverage
 
 Codecov ile test coverage takip edilir:
-- **Dashboard:** https://app.codecov.io/gh/CalmKernelTR/bigfive-updater
+- **Dashboard:** https://app.codecov.io/gh/ahm3t0t/bigfive-updater
 - **Badge:** README.md'de görünür
 - **CI:** Her PR'da coverage raporu oluşturulur
 
@@ -486,5 +486,5 @@ sudo ./guncel --only apk       # Alpine Linux
 
 Sorularınız için issue açabilir veya PR'da yorum bırakabilirsiniz.
 
-- **GitHub Issues:** [bigfive-updater/issues](https://github.com/CalmKernelTR/bigfive-updater/issues)
+- **GitHub Issues:** [bigfive-updater/issues](https://github.com/ahm3t0t/bigfive-updater/issues)
 - **Email:** ahmet@tanrikulu.net

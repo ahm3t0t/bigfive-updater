@@ -222,6 +222,6 @@ Fully integrated server automation experience.
 
 ## 🤝 Contributing
 
-Feel free to open an [Issue](https://github.com/CalmKernelTR/bigfive-updater/issues) with your suggestions.
+Feel free to open an [Issue](https://github.com/ahm3t0t/bigfive-updater/issues) with your suggestions.
 
 Detailed contribution guide: [CONTRIBUTING.en.md](CONTRIBUTING.en.md)

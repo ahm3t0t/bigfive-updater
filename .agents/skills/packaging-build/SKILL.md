@@ -161,7 +161,7 @@ docker run --rm -v "$(pwd):/src" fedora:latest bash -c '
   # Kaynak tarball indir
   VERSION="6.5.1"
   cd ~/rpmbuild/SOURCES
-  curl -sL "https://github.com/CalmKernelTR/bigfive-updater/archive/v${VERSION}.tar.gz" \
+  curl -sL "https://github.com/ahm3t0t/bigfive-updater/archive/v${VERSION}.tar.gz" \
     -o "bigfive-updater-${VERSION}.tar.gz"
 
   # SRPM build
